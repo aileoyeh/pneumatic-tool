@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>氣壓迴路圖工具</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231e6fd9'/%3E%3Cpath d='M3 8h7M10 5l3 3-3 3' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<script>/* ?debug：把錯誤訊息顯示在畫面底部，方便檢查 */
+(function(){if(!/[?&]debug/.test(location.search))return;var L=[];function add(t){L.push(t);var d=document.getElementById("dbg-log");if(!d&&document.body){d=document.createElement("pre");d.id="dbg-log";d.style.cssText="position:fixed;left:0;right:0;bottom:0;max-height:30vh;overflow:auto;margin:0;z-index:99999;background:#300;color:#fdd;font:11px monospace;padding:4px";document.body.appendChild(d);}if(d)d.textContent="錯誤 "+L.length+"\n"+L.join("\n");}
+window.addEventListener("error",function(e){add("ERR "+(e.message||"")+" @"+(e.filename||(e.target&&(e.target.src||e.target.href))||"")+":"+(e.lineno||""));},true);
+window.addEventListener("unhandledrejection",function(e){add("REJ "+(e.reason&&(e.reason.stack||e.reason.message)||e.reason));});
+["error","warn"].forEach(function(k){var o=console[k];console[k]=function(){try{add(k.toUpperCase()+" "+[].map.call(arguments,function(a){return a&&a.stack?a.stack:typeof a=="object"?JSON.stringify(a):String(a)}).join(" "));}catch(_){}return o.apply(console,arguments);};});
+document.addEventListener("DOMContentLoaded",function(){add("（載入完成）");});})();</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
