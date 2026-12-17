@@ -9,11 +9,21 @@ Notion「氣壓迴路圖工具｜後端資料庫」
   迴路模組・元件符號・氣缸系列・怎麼選模組
         │  GitHub Actions「同步 Notion 並發布」每天台灣時間 03:00（也可手動 Run workflow）
         ▼
-data/modules.json、symbols.json、cylinders.json、manifest.json
+data/modlib.js（迴路模組庫）、symbols.json、cylinders.json、manifest.json
         │  GitHub Pages
         ▼
-index.html 開啟時讀 data/；讀不到（離線、本機開檔）就用程式內建資料
+前端 index.html ＋ css/ ＋ js/ 開啟時載入 data/
 ```
+
+## 檔案分工
+
+| 位置 | 內容 | 誰改 |
+| --- | --- | --- |
+| `index.html`、`css/app.css`、`js/*.js` | 前端：畫面與繪圖、模擬程式 | 改功能時才動 |
+| `data/` | 後端資料：模組庫、符號設定、氣缸系列 | 只由同步自動產生，請改 Notion |
+| `scripts/sync-notion.mjs` | Notion → data/ 的同步程式 | 很少動 |
+
+本機開 `index.html`（雙擊）也能用：模組庫照樣載入；符號與氣缸系列設定要用網站開才會讀到。
 
 - Notion 金鑰只放在 GitHub Secrets（`NOTION_TOKEN`），網頁本身不連 Notion。
 - 標題列版本號旁顯示「資料 日期」＝用 Notion 同步的資料，「內建資料」＝用程式內建。

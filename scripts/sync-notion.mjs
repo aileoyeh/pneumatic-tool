@@ -3,7 +3,7 @@
 // 只用 Node 內建功能（Node 18 以上），不需要安裝套件。
 //
 // 產出：
-//   data/modules.json   迴路模組（圖面來自 Notion 頁面裡的「圖面資料」程式碼區塊，或「迴路檔」附的 .json）
+//   data/modlib.js      迴路模組庫（網站開啟時直接載入；圖面來自 Notion 頁面裡的「圖面資料」程式碼區塊，或「迴路檔」附的 .json）
 //   data/symbols.json   元件符號（名稱、分類、說明、排序、隱藏；新符號附 SVG）
 //   data/cylinders.json 氣缸系列
 //   data/manifest.json  同步時間、筆數、警告
@@ -83,9 +83,11 @@ function prop(page, name) {
 }
 const splitList = s => String(s || '').split(/[、,，;；]/).map(x => x.trim()).filter(Boolean);
 
-/* 程式內建的模組庫（index.html 的 window.MODLIB）：Notion 沒有的欄位（模擬、狀態表…）以這份為底 */
+/* 上一次的模組庫（data/modlib.js）：Notion 沒有的欄位（模擬、狀態表…）以這份為底 */
+const MODLIB_FILE = path.join(ROOT, 'data', 'modlib.js');
 function builtinLib() {
-  const s = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  if (!fs.existsSync(MODLIB_FILE)) return { cats: {}, mods: [] };
+  const s = fs.readFileSync(MODLIB_FILE, 'utf8');
   const i = s.indexOf('window.MODLIB=');
   if (i < 0) return { cats: {}, mods: [] };
   let j = i + 'window.MODLIB='.length, depth = 0, inStr = false, esc = false, k = j;
@@ -171,6 +173,9 @@ async function syncModules(base) {
     if (drawing && drawing.c.length) { m.c = drawing.c; m.w = drawing.w; }
     if (!m.c || !m.c.length) { warn(`${id}：沒有圖面（頁面沒有「圖面資料」區塊、也沒附迴路檔），未發布`); continue; }
     const text = JSON.stringify([m.name, m.use, m.sel, m.warn, m.keys, m.c]);
+    if (!/^[A-Za-z]{1,3}\d{1,3}[A-Za-z0-9_-]{0,8}$/.test(id)) { warn(`${id}：編號格式不對（例 H26），未發布`); continue; }
+    if (!base.cats[cat]) { warn(`${id}：類別不對，未發布`); continue; }
+    if (/[<>`]/.test(JSON.stringify([m.c, m.w, m.modules || [], m.supply || '']))) { warn(`${id}：圖面含不允許的字元 < > \`，未發布`); continue; }
     if (SENSITIVE.some(s => text.includes(s))) { warn(`${id}：含敏感字，未發布`); continue; }
     mods.push(m);
   }
@@ -227,7 +232,10 @@ fs.mkdirSync(DATA, { recursive: true });
 const modules = await syncModules(base);
 const symbols = await syncSymbols();
 const cylinders = await syncCylinders();
-writeJson('modules.json', modules);
+{
+  const txt = '/* 迴路模組庫：由 scripts/sync-notion.mjs 從 Notion「迴路模組」「怎麼選模組」產生，請勿手改 */\nwindow.MODLIB=' + JSON.stringify(modules) + ';\n';
+  if (!fs.existsSync(MODLIB_FILE) || fs.readFileSync(MODLIB_FILE, 'utf8') !== txt) { fs.writeFileSync(MODLIB_FILE, txt); changed = true; }
+}
 writeJson('symbols.json', symbols);
 writeJson('cylinders.json', cylinders);
 // 資料沒變就不改 manifest，避免每天產生沒內容的更新

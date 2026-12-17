@@ -1,0 +1,817 @@
+/* ===== v1.6：實測問題修正＋操作優化＋新功能 =====
+   1. 新元件：直接頭、L 接頭
+   2. 接點防誤接：同一元件的接點不能互接、太近的接點不會被吸過去
+   3. 拉線：新拉的管線依接點方向自動走線（rt2），可「重新走線」
+   4. 多選：Shift／Ctrl 點選加減元件或管線；Ctrl+A 全選；多選時右側欄可統一改管徑、顏色
+   5. 元件拖到管路上自動插入
+   6. 明細表點編號跳回圖上；Ctrl+F 搜尋元件
+   7. 模擬：面板不蓋其他分頁、下方重複按鈕收起、步驟圖可放大下載、找不到閥位時說明原因
+   8. 出力與負載率、I/O 點位表、斷電斷氣狀態表
+*/
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function simOn() { try { return !!(window.__sim && __sim.S.on); } catch (e) { return false; } }
+  function say(m) { try { uiAlert(m); } catch (e) {} }
+  function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  function onDraw() { return document.body.classList.contains("tab-draw"); }
+  function inInput(t) { return !!(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)); }
+  function cmp(ref) { return findComp(String(ref).split(".")[0]); }
+  function wById(id) { return state.wires.filter(function (w) { return w.id === id; })[0]; }
+  var cvE = $("cv");
+
+  /* =====================================================================
+     1. 新元件：直接頭、L 接頭（配管接頭分類）
+     ===================================================================== */
+  SYM.fit_s = { nm: "直接頭", cat: "配管接頭", no: 1, w: 40, h: 16,
+    draw: function (g) { L(g, 0, 8, 10, 8); R(g, 10, 2, 20, 12); L(g, 20, 2, 20, 14); L(g, 30, 8, 40, 8); },
+    ports: function () { return [{ id: "1", x: 0, y: 8 }, { id: "2", x: 40, y: 8 }]; } };
+  SYM.fit_l = { nm: "L 接頭", cat: "配管接頭", no: 1, w: 32, h: 32,
+    draw: function (g) { L(g, 0, 8, 14, 8); R(g, 14, 2, 16, 16); L(g, 22, 18, 22, 32); },
+    ports: function () { return [{ id: "1", x: 0, y: 8 }, { id: "2", x: 22, y: 32 }]; } };
+  try { buildPalette(); } catch (e) {}
+
+  /* =====================================================================
+     2. 接點防誤接
+     ===================================================================== */
+  var NEAR = 16;   /* 兩個接點距離小於這個值，不能用管線相接（應該直接貼齊對接） */
+  var _np = window.nearestPort;
+  window.nearestPort = function (pt, excl, maxD) {
+    if (!excl) return _np(pt, excl, maxD === 14 ? 11 : maxD);
+    var src = null; try { src = portPos(excl); } catch (e) {}
+    var cid = String(excl).split(".")[0], best = null;
+    state.comps.forEach(function (c) {
+      if (c.id === cid) return;
+      portsOf(c).forEach(function (p) {
+        var pw = portWorld(c, p);
+        if (src && Math.hypot(pw.x - src.x, pw.y - src.y) < NEAR) return;
+        var d = Math.hypot(pw.x - pt.x, pw.y - pt.y);
+        if (d <= (maxD || 20) && (!best || d < best.d)) best = { ref: c.id + "." + p.id, x: pw.x, y: pw.y, d: d };
+      });
+    });
+    return best;
+  };
+  function selfW(w) { var a = String(w.from).split(".")[0]; return a && a === String(w.to).split(".")[0]; }
+  function dropSelfWires() {
+    if (!state.wires.some(selfW)) return;
+    for (var i = state.wires.length - 1; i >= 0; i--) if (selfW(state.wires[i])) state.wires.splice(i, 1);
+    say("同一個元件的接點不能互相連接，已取消");
+  }
+
+  /* =====================================================================
+     3. 依接點方向自動走線（rt2：v1.6 之後新拉的管線）
+     ===================================================================== */
+  function pdir(ref) {
+    var a = String(ref).split("."), c = findComp(a[0]);
+    if (!c || !SYM[c.type] || c.type === "island" || c.type === "note") return null;
+    var p = portsOf(c).filter(function (q) { return q.id === a[1]; })[0]; if (!p) return null;
+    var sz = sizeOf(c);
+    var cand = [[p.x, -1, 0], [sz.w - p.x, 1, 0], [p.y, 0, -1], [sz.h - p.y, 0, 1]].sort(function (m, n) { return m[0] - n[0]; })[0];
+    var vx = cand[1], vy = cand[2]; if (c.mir) vx = -vx;
+    var an = (c.rot || 0) * Math.PI / 180;
+    return [Math.round(vx * Math.cos(an) - vy * Math.sin(an)), Math.round(vx * Math.sin(an) + vy * Math.cos(an))];
+  }
+  function snapv(v) { return Math.round(v / 10) * 10; }
+  function busy(w, ax, v, lo, hi) {
+    /* 其他管線在同一條水平（ax="y"）或垂直（ax="x"）線上、範圍重疊 */
+    for (var i = 0; i < state.wires.length; i++) {
+      var o = state.wires[i]; if (o === w || !o._pts) continue;
+      for (var k = 0; k < o._pts.length - 1; k++) {
+        var a = o._pts[k], b = o._pts[k + 1];
+        if (ax === "y" && Math.abs(a[1] - b[1]) < .5 && Math.abs(a[1] - v) < 4) { if (Math.min(hi, Math.max(a[0], b[0])) - Math.max(lo, Math.min(a[0], b[0])) > 6) return true; }
+        if (ax === "x" && Math.abs(a[0] - b[0]) < .5 && Math.abs(a[0] - v) < 4) { if (Math.min(hi, Math.max(a[1], b[1])) - Math.max(lo, Math.min(a[1], b[1])) > 6) return true; }
+      }
+    }
+    return false;
+  }
+  function free(w, ax, v, lo, hi) {
+    var offs = [0, 10, -10, 20, -20, 30, -30, 40, -40];
+    for (var i = 0; i < offs.length; i++) if (!busy(w, ax, v + offs[i], Math.min(lo, hi), Math.max(lo, hi))) return v + offs[i];
+    return v;
+  }
+  function simplify(P) {
+    var o = [];
+    P.forEach(function (p) { var l = o[o.length - 1]; if (!l || Math.abs(l[0] - p[0]) > .5 || Math.abs(l[1] - p[1]) > .5) o.push([p[0], p[1]]); });
+    var ch = true;
+    while (ch && o.length > 2) {
+      ch = false;
+      for (var i = 1; i < o.length - 1; i++) {
+        var a = o[i - 1], b = o[i], c = o[i + 1];
+        if ((Math.abs(a[0] - b[0]) < .5 && Math.abs(b[0] - c[0]) < .5) || (Math.abs(a[1] - b[1]) < .5 && Math.abs(b[1] - c[1]) < .5)) { o.splice(i, 1); ch = true; break; }
+      }
+    }
+    return o;
+  }
+  function smart(w) {
+    var p1 = portPos(w.from), p2 = portPos(w.to); if (!p1 || !p2) return null;
+    var d1 = pdir(w.from), d2 = pdir(w.to); if (!d1 || !d2) return null;
+    var v1 = d1[0] === 0, v2 = d2[0] === 0, S = 16;
+    if (Math.abs(p1.x - p2.x) < 1 && v1 && v2) return [[p1.x, p1.y], [p2.x, p2.y]];
+    if (Math.abs(p1.y - p2.y) < 1 && !v1 && !v2) return [[p1.x, p1.y], [p2.x, p2.y]];
+    var a = [p1.x + d1[0] * S, p1.y + d1[1] * S], b = [p2.x + d2[0] * S, p2.y + d2[1] * S], mid;
+    if (v1 && v2) {
+      var ym = d1[1] === d2[1] ? (d1[1] > 0 ? Math.max(a[1], b[1]) : Math.min(a[1], b[1])) : snapv((a[1] + b[1]) / 2);
+      ym = free(w, "y", ym, a[0], b[0]); mid = [[a[0], ym], [b[0], ym]];
+    } else if (!v1 && !v2) {
+      var xm = d1[0] === d2[0] ? (d1[0] > 0 ? Math.max(a[0], b[0]) : Math.min(a[0], b[0])) : snapv((a[0] + b[0]) / 2);
+      xm = free(w, "x", xm, a[1], b[1]); mid = [[xm, a[1]], [xm, b[1]]];
+    } else if (v1) mid = [[a[0], b[1]]];
+    else mid = [[b[0], a[1]]];
+    return simplify([[p1.x, p1.y], a].concat(mid, [b, [p2.x, p2.y]]));
+  }
+  var _wp = window.wirePts;
+  window.wirePts = function (w) {
+    if (w && w.rt2 && !(w.route && w.route.length)) { try { var r = smart(w); if (r) return r; } catch (e) {} }
+    return _wp.apply(this, arguments);
+  };
+  function reroute(ids) {
+    var n = 0;
+    ids.forEach(function (id) { var w = wById(id); if (!w) return; delete w.route; w.rt2 = 1; n++; });
+    if (n) { try { pushHist(); } catch (e) {} render(); autosave(); say("已重新走線 " + n + " 條管線"); }
+  }
+  window.__reroute160 = reroute;
+
+  /* =====================================================================
+     4. 每次在畫布上操作：記錄前後差異（新拉的管線、拖到管線上的元件）
+     ===================================================================== */
+  var gest = null;
+  window.addEventListener("pointerdown", function (ev) {
+    if (simOn()) { gest = null; return; }
+    var w = {}, c = {};
+    state.wires.forEach(function (x) { w[x.id] = 1; });
+    state.comps.forEach(function (x) { c[x.id] = x.x + "," + x.y + "," + (x.rot || 0); });
+    gest = { w: w, c: c, cv: !!(ev.target && ev.target.closest && ev.target.closest("#cv")), x: ev.clientX, y: ev.clientY };
+  }, true);
+  window.addEventListener("pointerup", function (ev) {
+    var g = gest; gest = null; if (!g) return;
+    var moved = Math.hypot(ev.clientX - g.x, ev.clientY - g.y);
+    setTimeout(function () { try { after(g, moved); } catch (e) { console.warn(e); } }, 0);
+  });
+  function after(g, moved) {
+    if (simOn()) return;
+    var chg = false;
+    var nw = state.wires.filter(function (w) { return !g.w[w.id]; });
+    if (g.cv && nw.length && nw.length <= 2) {
+      nw.forEach(function (w) {
+        var a = portPos(w.from), b = portPos(w.to);
+        if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < NEAR) {
+          state.wires.splice(state.wires.indexOf(w), 1); chg = true;
+          say("兩個接點太近，不用拉管：把元件拖到接點貼齊就會自動對接");
+          return;
+        }
+        if (!w.route || !w.route.length) { w.rt2 = 1; chg = true; }
+      });
+    }
+    /* 元件拖到管線上（或從元件庫拖進來放在管線上）＝自動插入 */
+    var cand = null;
+    if (sel && sel.t === "comp") { var c = findComp(sel.id); if (c && (!g.c[c.id] || g.c[c.id] !== c.x + "," + c.y + "," + (c.rot || 0))) cand = c; }
+    if (!cand) state.comps.forEach(function (c) { if (!g.c[c.id]) cand = c; });
+    if (cand && tryInsert(cand)) chg = true;
+    if (chg) { render(); autosave(); }
+    /* 平板：點選元件後打開右側屬性抽屜 */
+    if (g.cv && moved < 5 && innerWidth <= 1100 && innerWidth > 760 && sel && sel.t === "comp") document.body.classList.add("ropen");
+  }
+  var INL = { check: 1, flowin: 1, flowout: 1, flowmid: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, fr2: 1, aff: 1, afm: 1, qcoup: 1, fitting: 1, fit_s: 1, ballv: 1, vac_filter: 1, flowsw: 1, residual: 1, dryer: 1 };
+  function tryInsert(c) {
+    if (!INL[c.type]) return false;
+    var ps = portsOf(c); if (ps.length !== 2) return false;
+    var refs = ps.map(function (p) { return c.id + "." + p.id; });
+    if (state.wires.some(function (w) { return refs.indexOf(w.from) >= 0 || refs.indexOf(w.to) >= 0; })) return false;
+    if ((state.docks || []).some(function (d) { return refs.indexOf(d.a) >= 0 || refs.indexOf(d.b) >= 0; })) return false;
+    var A = portWorld(c, ps[0]), B = portWorld(c, ps[1]), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+    var best = null;
+    state.wires.forEach(function (w) {
+      var P = w._pts || wirePts(w); if (!P) return;
+      for (var i = 0; i < P.length - 1; i++) {
+        var d = __segd(mx, my, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]);
+        if (d < 14 && (!best || d < best.d)) best = { w: w, i: i, d: d, P: P };
+      }
+    });
+    if (!best) return false;
+    var a = best.P[best.i], b = best.P[best.i + 1], segH = Math.abs(a[1] - b[1]) < .5, segV = Math.abs(a[0] - b[0]) < .5;
+    if (!segH && !segV) return false;
+    var compH = Math.abs(A.y - B.y) < .5;
+    if (segH !== compH) { c.rot = ((c.rot || 0) + 90) % 360; A = portWorld(c, ps[0]); B = portWorld(c, ps[1]); }
+    /* 對齊到管線上 */
+    if (segH) c.y += a[1] - (A.y + B.y) / 2; else c.x += a[0] - (A.x + B.x) / 2;
+    c.x = Math.round(c.x); c.y = Math.round(c.y);
+    A = portWorld(c, ps[0]); B = portWorld(c, ps[1]);
+    /* 靠近管線起點那一側的接點接起點 */
+    var dA = Math.hypot(A.x - a[0], A.y - a[1]), dB = Math.hypot(B.x - a[0], B.y - a[1]);
+    var near = dA <= dB ? refs[0] : refs[1], far = dA <= dB ? refs[1] : refs[0];
+    var W = best.w, keep = { dia: W.dia || "", color: W.color, hose: W.hose };
+    state.wires.splice(state.wires.indexOf(W), 1);
+    [[W.from, near], [far, W.to]].forEach(function (pr) {
+      var n = { id: uid(), from: pr[0], to: pr[1], dia: keep.dia, rt2: 1 };
+      if (keep.color) n.color = keep.color; if (keep.hose) n.hose = keep.hose;
+      state.wires.push(n);
+    });
+    try { renumber(); refreshBOM(); } catch (e) {}
+    say("已把「" + (SYM[c.type].nm) + "」插入到管線中");
+    return true;
+  }
+
+  /* =====================================================================
+     5. 多選：Shift／Ctrl 點選加減、Ctrl+A 全選
+     ===================================================================== */
+  cvE.addEventListener("pointerdown", function (ev) {
+    if (simOn() || ev.button !== 0 || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return;
+    if (uiMode === "wire" || wiring) return;
+    var t = ev.target; if (!t || !t.closest) return;
+    if (t.closest("[data-port],[data-wend],[data-wv],[data-pg],[data-pgh]")) return;
+    var wg = t.closest("[data-wire]"), cg = t.closest("[data-comp]");
+    if (!wg && !cg) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    var M = { comps: selMulti ? selMulti.comps.slice() : [], wires: selMulti ? selMulti.wires.slice() : [] };
+    if (sel && sel.t === "comp" && M.comps.indexOf(sel.id) < 0) M.comps.push(sel.id);
+    if (sel && sel.t === "wire" && M.wires.indexOf(sel.id) < 0) M.wires.push(sel.id);
+    var arr = wg ? M.wires : M.comps, id = wg ? wg.getAttribute("data-wire") : cg.getAttribute("data-comp");
+    var i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id);
+    var n = M.comps.length + M.wires.length;
+    if (n === 0) { sel = null; selMulti = null; }
+    else if (n === 1) { selMulti = null; sel = M.comps.length ? { t: "comp", id: M.comps[0] } : { t: "wire", id: M.wires[0] }; }
+    else { sel = null; selMulti = M; }
+    render();
+  }, true);
+  function selectAll() {
+    if (!state.comps.length && !state.wires.length) return;
+    sel = null;
+    selMulti = { comps: state.comps.map(function (c) { return c.id; }), wires: state.wires.map(function (w) { return w.id; }) };
+    render();
+  }
+  function selWires(ids, msg) {
+    if (!ids.length) return;
+    if (ids.length === 1) { selMulti = null; sel = { t: "wire", id: ids[0] }; }
+    else { sel = null; selMulti = { comps: [], wires: ids }; }
+    render(); if (msg) say(msg);
+  }
+  function sameDia(dia) {
+    var ids = state.wires.filter(function (w) { return (w.dia || "") === (dia || ""); }).map(function (w) { return w.id; });
+    selWires(ids, "已選取 " + ids.length + " 條" + (dia ? " " + dia + " " : "未標管徑的") + "管線，可在右側一次修改");
+  }
+  window.__sameDia160 = sameDia;
+
+  document.addEventListener("keydown", function (ev) {
+    if (inInput(ev.target) || simOn() || !onDraw()) return;
+    if (document.querySelector(".dlg138,.pv150,#keys134,#find160")) return;
+    var k = (ev.key || "").toLowerCase();
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && k === "a") { ev.preventDefault(); ev.stopImmediatePropagation(); selectAll(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && k === "f") { ev.preventDefault(); ev.stopImmediatePropagation(); openFind(); return; }
+  }, true);
+
+  /* =====================================================================
+     6. 右側欄：多選時統一修改；單選管線多兩個按鈕
+     ===================================================================== */
+  var DIAS = ["φ12", "φ10", "φ8", "φ6", "φ4", "真空φ6", "真空φ4"];
+  var COLS = [["", "依管徑"], ["#1565C0", "藍"], ["#2E7D32", "綠"], ["#E65100", "橘"], ["#8E24AA", "紫"], ["#C62828", "紅"], ["#00838F", "青"], ["#111111", "黑"]];
+  var mbox = document.createElement("div"); mbox.id = "insp-m160"; mbox.hidden = true;
+  (function () { var pg = $("insp-page"); if (pg && pg.parentNode) pg.parentNode.insertBefore(mbox, pg); })();
+  var mKey = "";
+  function common(arr, f) { var v = null, mix = false; arr.forEach(function (x) { var y = f(x); if (v === null) v = y; else if (v !== y) mix = true; }); return mix ? null : v; }
+  function multiPanel() {
+    var on = !simOn() && onDraw() && selMulti && ((selMulti.comps || []).length + (selMulti.wires || []).length) > 0;
+    mbox.hidden = !on;
+    var pg = $("insp-page");
+    if (!on) { mKey = ""; if (pg && pg.getAttribute("data-m160")) { pg.removeAttribute("data-m160"); } return; }
+    if (pg) { pg.hidden = true; pg.setAttribute("data-m160", "1"); }
+    var key = JSON.stringify(selMulti) + "|" + state.wires.filter(function (w) { return selMulti.wires.indexOf(w.id) >= 0; }).map(function (w) { return (w.dia || "") + (w.color || "") + (w.hose ? 1 : 0); }).join(",");
+    if (key === mKey) return; mKey = key;
+    var a = document.activeElement; if (a && mbox.contains(a)) return;
+    var nc = selMulti.comps.length, nw = selMulti.wires.length;
+    var W = state.wires.filter(function (w) { return selMulti.wires.indexOf(w.id) >= 0; });
+    var h = '<div class="m160h">已選 ' + (nc ? nc + " 個元件" : "") + (nc && nw ? "、" : "") + (nw ? nw + " 條管線" : "") + '</div>';
+    h += '<div class="m160t">Shift／Ctrl＋點選可以加入或移除；Esc 取消選取</div>';
+    if (nw) {
+      var cd = common(W, function (w) { return w.dia || ""; }), cc = common(W, function (w) { return w.color || ""; }), ch = common(W, function (w) { return w.hose ? "1" : ""; });
+      h += '<div class="m160s"><b>管線（' + nw + ' 條）</b>';
+      h += '<label class="f">管徑</label><select data-a="dia"><option value="__"' + (cd === null ? " selected" : "") + '>（不一樣，選一個統一）</option><option value=""' + (cd === "" ? " selected" : "") + '>（不標註）</option>' + DIAS.map(function (o) { return '<option' + (cd === o ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select>";
+      h += '<label class="f">顏色</label><div class="m160c">' + COLS.map(function (c) { return '<button type="button" data-col="' + c[0] + '" title="' + c[1] + '" class="' + (cc === c[0] ? "on" : "") + '" style="background:' + (c[0] || "linear-gradient(135deg,#607D8B 50%,#fff 50%)") + '"></button>'; }).join("") + "</div>";
+      h += '<label class="f">類型</label><select data-a="hose"><option value="__"' + (ch === null ? " selected" : "") + '>（不一樣）</option><option value=""' + (ch === "" ? " selected" : "") + '>氣管（實線）</option><option value="1"' + (ch === "1" ? " selected" : "") + ">膠管（粗虛線）</option></select>";
+      h += '<div class="m160b"><button type="button" class="btn" data-a="rr" title="依接點方向重新自動走線">重新走線</button>' + (cd !== null ? '<button type="button" class="btn" data-a="same">選取同管徑全部</button>' : "") + "</div></div>";
+    }
+    if (nc >= 2) {
+      h += '<div class="m160s"><b>元件（' + nc + ' 個）</b><div class="m160b">' +
+        '<button type="button" class="btn" data-al="h">水平對齊</button><button type="button" class="btn" data-al="v">垂直對齊</button>' +
+        '<button type="button" class="btn" data-al="dh">水平等距</button><button type="button" class="btn" data-al="dv">垂直等距</button></div>' +
+        '<div class="m160b"><button type="button" class="btn" data-a="grp">建立群組</button><button type="button" class="btn" data-a="batch">批次修改品牌型號…</button></div></div>';
+    } else if (nc === 1) {
+      h += '<div class="m160s"><div class="m160b"><button type="button" class="btn" data-a="batch">批次修改…</button></div></div>';
+    }
+    h += '<div class="m160b"><button type="button" class="btn dg" data-a="del">刪除所選</button></div>';
+    mbox.innerHTML = h;
+  }
+  mbox.addEventListener("change", function (e) {
+    var s = e.target.closest("select[data-a]"); if (!s || !selMulti) return;
+    var v = s.value; if (v === "__") return;
+    var W = state.wires.filter(function (w) { return selMulti.wires.indexOf(w.id) >= 0; });
+    try { pushHist(); } catch (er) {}
+    if (s.getAttribute("data-a") === "dia") W.forEach(function (w) { w.dia = v; });
+    if (s.getAttribute("data-a") === "hose") W.forEach(function (w) { if (v) { w.hose = true; if (!w.color) w.color = "#C77800"; } else delete w.hose; });
+    mKey = ""; render(); autosave(); say("已套用到 " + W.length + " 條管線");
+  });
+  mbox.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !selMulti) return;
+    var W = state.wires.filter(function (w) { return selMulti.wires.indexOf(w.id) >= 0; });
+    if (b.hasAttribute("data-col")) { try { pushHist(); } catch (er) {} var v = b.getAttribute("data-col"); W.forEach(function (w) { if (v) w.color = v; else delete w.color; }); mKey = ""; render(); autosave(); return; }
+    if (b.hasAttribute("data-al")) { try { window.__align(b.getAttribute("data-al")); } catch (er) {} return; }
+    var a = b.getAttribute("data-a");
+    if (a === "rr") reroute(selMulti.wires.slice());
+    if (a === "same") sameDia(W.length ? (W[0].dia || "") : "");
+    if (a === "grp" && window.__grp150) window.__grp150.create(selMulti.comps.slice());
+    if (a === "batch") { var r = b.getBoundingClientRect(); palMenu._noHide = true; showMultiMenu(Math.max(10, r.left - 270), r.top); setTimeout(function () { palMenu._noHide = false; }, 400); }
+    if (a === "del") { try { pushHist(); } catch (er) {} delSel(); render(); autosave(); }
+  });
+  /* 單選管線：右側欄加「重新走線」「選取同管徑全部」 */
+  var _rp = window.renderProps;
+  if (typeof _rp === "function") window.renderProps = function () {
+    var r = _rp.apply(this, arguments);
+    try {
+      var P = $("props");
+      if (sel && sel.t === "wire" && P && !P.querySelector(".w160")) {
+        var w = wById(sel.id);
+        if (w) {
+          var d = document.createElement("div"); d.className = "w160 m160b";
+          d.innerHTML = '<button type="button" class="btn" data-a="rr">重新走線</button><button type="button" class="btn" data-a="same">選取同管徑全部（' + state.wires.filter(function (x) { return (x.dia || "") === (w.dia || ""); }).length + '）</button><div class="m160t" style="width:100%">Shift／Ctrl＋點其他管線可以多選，一次改管徑、顏色。右鍵有更多設定。</div>';
+          d.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; if (b.getAttribute("data-a") === "rr") reroute([w.id]); else sameDia(w.dia || ""); });
+          (P.querySelector(".propbox") || P).appendChild(d);
+        }
+      }
+    } catch (e) {}
+    return r;
+  };
+
+  /* 管線右鍵選單多三個動作 */
+  var _swm = window.showWireMenu;
+  window.showWireMenu = function (wid) {
+    var r = _swm.apply(this, arguments);
+    try {
+      var cx = $("ctxmenu"), w = wById(wid);
+      if (cx && w && !cx.querySelector(".w160")) {
+        var d = document.createElement("div"); d.className = "w160 m160b"; d.style.marginTop = "10px";
+        d.innerHTML = '<button type="button" class="btn" data-a="rr">重新走線</button><button type="button" class="btn" data-a="same">選取同管徑全部</button><button type="button" class="btn dg" data-a="del">刪除</button>';
+        d.addEventListener("click", function (e) {
+          var b = e.target.closest("button"); if (!b) return; var a = b.getAttribute("data-a");
+          cx.style.display = "none";
+          if (a === "rr") reroute([wid]);
+          if (a === "same") sameDia(w.dia || "");
+          if (a === "del") { try { pushHist(); } catch (er) {} state.wires.splice(state.wires.indexOf(w), 1); sel = null; render(); autosave(); }
+        });
+        cx.appendChild(d);
+      }
+    } catch (e) {}
+    return r;
+  };
+
+  /* 空白處右鍵選單 */
+  window.showCanvasMenu = function (x, y) {
+    if (!window.__cm138) return;
+    var hasClip = false; try { hasClip = !!(clipboard && ((clipboard.comps || []).length)); } catch (e) {}
+    window.__cm138([
+      { head: "畫布" },
+      hasClip ? { t: "貼上", k: "Ctrl+V", fn: function () { pasteClip(); } } : null,
+      { t: "全選", k: "Ctrl+A", fn: selectAll },
+      { t: "搜尋元件…", k: "Ctrl+F", fn: openFind },
+      { t: uiMode === "wire" ? "結束連線模式" : "連線模式", k: "W", fn: function () { var b = $("b-wire"); if (b) b.click(); } },
+      "-",
+      { t: "整張圖放進畫面", k: "F", fn: function () { fitView(); } },
+      { t: "迴路檢查", fn: function () { var b = $("b-drc"); if (b) b.click(); } }
+    ].filter(Boolean), x, y);
+  };
+
+  /* =====================================================================
+     7. 跳到元件（明細表點編號、搜尋）
+     ===================================================================== */
+  function goComp(id) {
+    var c = findComp(id); if (!c) return;
+    var t = document.querySelector('.tab[data-tab="draw"]'); if (t && !t.classList.contains("on")) t.click();
+    setTimeout(function () {
+      try {
+        var r = cvE.getBoundingClientRect(), sz = sizeOf(c);
+        if (view.z < 0.8) view.z = 1;
+        view.x = c.x + sz.w / 2 - r.width / view.z / 2; view.y = c.y + sz.h / 2 - r.height / view.z / 2; applyView();
+      } catch (e) {}
+      selMulti = null; sel = { t: "comp", id: c.id }; render(); flash(c);
+    }, 30);
+  }
+  window.__goComp160 = goComp;
+  function flash(c) {
+    var g = $("drawing") || cvE; var sz = sizeOf(c);
+    var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    r.setAttribute("x", c.x - 10); r.setAttribute("y", c.y - 10); r.setAttribute("width", sz.w + 20); r.setAttribute("height", sz.h + 20); r.setAttribute("rx", 8);
+    r.setAttribute("class", "fl160"); cvE.appendChild(r);
+    setTimeout(function () { r.remove(); }, 1600);
+  }
+  /* 明細表：點編號跳回圖上 */
+  var _rb = window.refreshBOM;
+  window.refreshBOM = function () {
+    var r = _rb.apply(this, arguments);
+    try {
+      var t = $("bomwrap").querySelector("table"); if (!t) return r;
+      var rows = bomRows(true), hs = [].slice.call(t.rows[0].cells), ni = -1;
+      hs.forEach(function (h, i) { if (/^\s*編號/.test(h.textContent)) ni = i; });
+      if (ni < 0) return r;
+      for (var i = 1; i < t.rows.length; i++) {
+        var rw = rows[i - 1], td = t.rows[i].cells[ni]; if (!rw || !td || rw.ex) continue;
+        td.classList.add("go160"); td.setAttribute("data-go", rw.id); td.title = "點一下跳到圖上這個元件";
+      }
+    } catch (e) {}
+    return r;
+  };
+  $("bomwrap").addEventListener("click", function (e) {
+    var td = e.target.closest && e.target.closest("td.go160"); if (!td) return;
+    var s = window.getSelection && String(getSelection()); if (s && s.length > 1) return;
+    goComp(td.getAttribute("data-go"));
+  });
+
+  /* Ctrl+F 搜尋元件 */
+  var fd = null;
+  function openFind() {
+    if (fd) { fd.querySelector("input").focus(); return; }
+    fd = document.createElement("div"); fd.id = "find160";
+    fd.innerHTML = '<div class="fb"><input type="search" placeholder="搜尋標籤、型號、品牌、元件名稱、編號…" aria-label="搜尋元件"><button type="button" class="x" aria-label="關閉">×</button></div><div class="fl"></div>';
+    document.body.appendChild(fd);
+    var inp = fd.querySelector("input"), ls = fd.querySelector(".fl"), hit = [], cur = 0;
+    function draw() {
+      var q = inp.value.trim().toLowerCase(); hit = [];
+      if (q) state.comps.forEach(function (c) {
+        if (c.type === "note") return;
+        var nm = (SYM[c.type] || {}).nm || c.type, p = c.props || {};
+        var acc = (p.accessories || []).map(function (a) { return [a.nm, a.brand, a.model].join(" "); }).join(" ");
+        var s = [c.no ? String(c.no) : "", p.tag, p.model, p.brand, nm, p.rlabel, p.memo, acc].join(" ").toLowerCase();
+        if (s.indexOf(q) >= 0 || (c.no && String(c.no) === q)) hit.push(c);
+      });
+      hit.sort(function (a, b) { return (a.no || 999) - (b.no || 999); });
+      cur = 0;
+      ls.innerHTML = hit.length ? hit.slice(0, 30).map(function (c, i) { var p = c.props || {}; return '<div class="fi' + (i === 0 ? " on" : "") + '" data-i="' + i + '"><span class="n">' + (c.no || "") + '</span><b>' + esc(p.tag || "") + "</b> " + esc((SYM[c.type] || {}).nm || c.type) + '<span class="m">' + esc([p.brand, p.model].filter(Boolean).join(" ")) + "</span></div>"; }).join("") : (inp.value.trim() ? '<div class="no">找不到符合的元件</div>' : "");
+    }
+    function go(i) { var c = hit[i]; if (!c) return; goComp(c.id); }
+    inp.addEventListener("input", draw);
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      else if (e.key === "Enter") { e.preventDefault(); go(cur); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = Math.min(hit.length, 30); if (!n) return; cur = (cur + (e.key === "ArrowDown" ? 1 : n - 1)) % n; [].forEach.call(ls.children, function (d, i) { d.classList.toggle("on", i === cur); }); go(cur); }
+    });
+    ls.addEventListener("click", function (e) { var d = e.target.closest(".fi"); if (d) { cur = +d.getAttribute("data-i"); [].forEach.call(ls.children, function (x, i) { x.classList.toggle("on", i === cur); }); go(cur); } });
+    fd.querySelector(".x").addEventListener("click", close);
+    function close() { if (fd) { fd.remove(); fd = null; } }
+    setTimeout(function () { inp.focus(); }, 0);
+  }
+  window.__find160 = openFind;
+
+  /* =====================================================================
+     8. 模擬介面
+     ===================================================================== */
+  /* 找不到閥位時，說明是哪裡沒接好 */
+  var PASSD = { vac_filter: 1, vac_sw: 1, psw_e: 1, vac_gauge: 1, tee: 1, ytee: 1, cross: 1, fit_s: 1, fit_l: 1, fitting: 1, check: 1, pcheck: 1, flowin: 1, flowout: 1, flowmid: 1, qexh: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, frl_e: 1, fr2: 1, energy: 1, aff: 1, afm: 1, dryer: 1, tank: 1, qcoup: 1, ballv: 1, residual: 1, booster: 1, flowsw: 1, itv: 1, shuttle: 1 };
+  function isValveC(c) { var d = SYM[c.type]; if (!d || c.type === "island") return false; return /方向閥|電磁閥|氣控閥|手動閥/.test(d.cat || "") || c.type === "hand32"; }
+  function adj() {
+    var m = {}; function add(a, b) { (m[a] = m[a] || []).push(b); (m[b] = m[b] || []).push(a); }
+    state.wires.forEach(function (w) { if (!w.hose) add(w.from, w.to); });
+    (state.docks || []).forEach(function (d) { add(d.a, d.b); });
+    return m;
+  }
+  function reach(start, M, stopValve) {
+    /* 回傳碰到的接口 refs（穿過直通元件；碰到方向閥就停） */
+    var seen = {}, q = [start], out = [];
+    while (q.length) {
+      var r = q.shift(); if (seen[r]) continue; seen[r] = 1; out.push(r);
+      (M[r] || []).forEach(function (n) { if (!seen[n]) q.push(n); });
+      var c = cmp(r); if (!c) continue;
+      if (PASSD[c.type] && !(stopValve && isValveC(c))) portsOf(c).forEach(function (p) { var n = c.id + "." + p.id; if (!seen[n]) q.push(n); });
+      else if (c.type === "vac_gen" && /\.(V|1)$/.test(r)) { var o = c.id + (/\.V$/.test(r) ? ".1" : ".V"); if (!seen[o]) q.push(o); }
+    }
+    return out;
+  }
+  function vLab(c) { return String(c.props.tag || "").trim() || ((c.no ? c.no + ". " : "") + (SYM[c.type] || {}).nm); }
+  function aLab(c) { var L = {}; try { L = __sim.labels(); } catch (e) {} return L[c.id] || String(c.props.tag || "") || (SYM[c.type] || {}).nm; }
+  function ctrlValves(act) {
+    var M = adj(), vs = {};
+    /* 只算從方向閥的工作口（2／4）接過來的；供氣口 1、排氣口 3／5 不算 */
+    portsOf(act).forEach(function (p) { reach(act.id + "." + p.id, M, true).forEach(function (r) { var c = cmp(r), pid = String(r).split(".")[1]; if (c && c.id !== act.id && isValveC(c) && (pid === "2" || pid === "4")) vs[c.id] = c; }); });
+    return Object.keys(vs).map(function (k) { return vs[k]; });
+  }
+  function fedOK(v) {
+    if (v.props.station) return true;
+    var M = adj(); return reach(v.id + ".1", M, true).some(function (r) { var c = cmp(r); return c && c.type === "air_source"; });
+  }
+  function diagnose(act) {
+    var vs = ctrlValves(act), lab = aLab(act);
+    var open = portsOf(act).filter(function (p) { var ref = act.id + "." + p.id; return !state.wires.some(function (w) { return w.from === ref || w.to === ref; }); });
+    if (open.length) return { id: act.id, t: "「" + lab + "」的 " + open.map(function (p) { return p.id; }).join("、") + " 口沒有接管路" };
+    if (!vs.length) return { id: act.id, t: "「" + lab + "」的管路沒有接到任何方向閥" };
+    var nf = vs.filter(function (v) { return !fedOK(v); });
+    if (nf.length && state.comps.some(function (c) { return c.type === "air_source"; })) return { id: nf[0].id, t: nf.map(vLab).join("、") + " 的 1 口沒有接到氣源（請接到三點組合出口或主管路）" };
+    return null;
+  }
+  var dObs = new MutationObserver(function () {
+    var m = $("sim-msg"); if (!m || m.getAttribute("data-d160") === m.textContent) return;
+    var tx = m.textContent; if (tx.indexOf("找不到能驅動的閥位組合") < 0) return;
+    var mm = /「(.+?)」/.exec(tx); if (!mm) return;
+    var acts = []; mm[1].split("&").forEach(function (p) { var k = /^(.+?)[+\-]$/.exec(p.trim()); if (!k) return; try { var L = __sim.labels(); Object.keys(L).forEach(function (id) { if (String(L[id]).toUpperCase() === k[1].toUpperCase()) acts.push(findComp(id)); }); } catch (e) {} });
+    var ds = acts.filter(Boolean).map(diagnose).filter(Boolean);
+    if (ds.length) {
+      m.innerHTML = esc(tx.replace(/——.*$/, "")) + '<br><b>原因：</b>' + ds.map(function (d) { return '<a href="#" class="dg160" data-id="' + d.id + '">' + esc(d.t) + "</a>"; }).join("<br>");
+      m.setAttribute("data-d160", m.textContent);
+      ds.forEach(function (d) { var c = findComp(d.id); if (c) flash(c); });
+    } else m.setAttribute("data-d160", m.textContent);
+  });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a.dg160"); if (!a) return; e.preventDefault();
+    var c = findComp(a.getAttribute("data-id")); if (!c) return;
+    try { var r = cvE.getBoundingClientRect(), sz = sizeOf(c); view.x = c.x + sz.w / 2 - r.width / view.z / 2; view.y = c.y + sz.h / 2 - r.height / view.z / 2; applyView(); } catch (er) {}
+    flash(c);
+  });
+  function hookSim() { var m = $("sim-msg"); if (m && !m.__d160) { m.__d160 = 1; dObs.observe(m, { childList: true, characterData: true, subtree: true }); } }
+  /* 位移步驟圖：放大、下載 */
+  function diaTools() {
+    var d = $("sim-dia"); if (!d || $("dia160")) return;
+    var b = document.createElement("div"); b.id = "dia160";
+    b.innerHTML = '<button type="button" class="btn" data-a="big">放大檢視</button><button type="button" class="btn" data-a="svg">下載 SVG</button><button type="button" class="btn" data-a="png">下載 PNG</button>';
+    d.parentNode.insertBefore(b, d);
+    b.addEventListener("click", function (e) {
+      var t = e.target.closest("button"); if (!t) return;
+      var sv = d.querySelector("svg"); if (!sv) { say("先執行一次動作順序，才會畫出位移步驟圖"); return; }
+      var src = svgText(sv), nm = (state.meta.name ? state.meta.name + "_" : "") + "位移步驟圖";
+      if (t.getAttribute("data-a") === "svg") return deliverFile(nm + ".svg", src, "image/svg+xml");
+      if (t.getAttribute("data-a") === "png") return pngOf(src, sv, function (u) { var a = document.createElement("a"); a.href = u; a.download = nm + ".png"; document.body.appendChild(a); a.click(); a.remove(); });
+      var o = document.createElement("div"); o.className = "dlg138 big160";
+      o.innerHTML = '<div class="dlgbox"><div class="bh"><b>位移步驟圖</b><span>' + esc(($("sim-seq") || {}).value || "") + '</span><button type="button" class="btn" data-x>關閉</button></div><div class="bb">' + src + "</div></div>";
+      o.addEventListener("click", function (ev) { if (ev.target === o || ev.target.closest("[data-x]")) o.remove(); });
+      document.body.appendChild(o);
+      var bs = o.querySelector(".bb svg"), w0 = sv.getBoundingClientRect().width; if (bs) bs.style.width = Math.min(1040, w0 * 2.4) + "px";
+    });
+  }
+  function svgText(sv) {
+    var c = sv.cloneNode(true), bb = sv.getBoundingClientRect();
+    if (!c.getAttribute("viewBox")) c.setAttribute("viewBox", "0 0 " + Math.ceil(bb.width) + " " + Math.ceil(bb.height));
+    c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", Math.ceil(bb.width)); c.setAttribute("height", Math.ceil(bb.height));
+    c.setAttribute("style", "background:#fff;font-family:Arial,'Noto Sans TC',sans-serif");
+    return new XMLSerializer().serializeToString(c);
+  }
+  function pngOf(src, sv, cb) {
+    var bb = sv.getBoundingClientRect(), img = new Image();
+    img.onload = function () { var k = 3, cv = document.createElement("canvas"); cv.width = bb.width * k; cv.height = bb.height * k; var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.scale(k, k); x.drawImage(img, 0, 0); cb(cv.toDataURL("image/png")); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+  }
+  setInterval(function () { if (simOn()) { hookSim(); diaTools(); } }, 400);
+
+  /* =====================================================================
+     9. 拖曳時合併重畫（大圖拖曳比較順）
+     ===================================================================== */
+  var inMove = false, raf = 0;
+  window.addEventListener("pointermove", function () { inMove = true; }, true);
+  window.addEventListener("pointermove", function () { inMove = false; });
+  var _render = window.render;
+  window.render = function () {
+    if (inMove && typeof drag !== "undefined" && drag && /^(comp|multi|dockmove|wseg|wvertex|lbl|grp)$/.test(drag.kind) && state.comps.length > 60) {
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; _render(); });
+      return;
+    }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    try { dropSelfWires(); } catch (e) {}
+    var r = _render.apply(this, arguments);
+    try { multiPanel(); } catch (e) { console.warn(e); }
+    return r;
+  };
+
+  /* =====================================================================
+     10. 氣缸出力與負載率（耗氣量分頁）
+     ===================================================================== */
+  var CYL = /^(cyl_|rodless$|gripper|rotary$|bellows$)/;
+  function forceTable() {
+    var box = $("force160"); if (!box) return;
+    var acts = state.comps.filter(function (c) { return CYL.test(c.type) && c.type !== "rotary" && c.type !== "bellows"; }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); });
+    if (!acts.length) { box.innerHTML = '<div class="note">圖面沒有氣缸或夾爪。</div>'; return; }
+    var P = parseFloat(($("air-p") || {}).value) || 5, MPa = P / 10;
+    var MT = [["h", "水平"], ["vu", "垂直（往上推）"], ["vd", "垂直（往上拉）"]];
+    var h = '<table class="t f160"><tr><th>編號</th><th>元件</th><th>缸徑 mm</th><th>桿徑 mm</th><th>推力 N</th><th>拉力 N</th><th>負載 kg</th><th>安裝方向</th><th>負載率</th><th>判定</th></tr>';
+    acts.forEach(function (c) {
+      var cc = c.props.calc || (c.props.calc = { bore: 20, rod: 8, stroke: 100, cpm: 10, _d: 1 });
+      var D = cc.bore || 0, d = cc.rod || 0;
+      var nT = cc.twin ? 2 : 1, Fp = nT * MPa * Math.PI / 4 * (cc.thru ? Math.max(0, D * D - d * d) : D * D), Fr = nT * MPa * Math.PI / 4 * Math.max(0, D * D - d * d);
+      if (c.type === "cyl_single" || c.type === "cyl_spe") Fr = 0;
+      var ld = c.props.load || {}, kg = parseFloat(ld.kg) || 0, mt = ld.mt || "h";
+      var F = mt === "vd" ? Fr : Fp, need = mt === "h" ? kg * 9.81 * 0.3 : kg * 9.81;
+      var lim = mt === "h" ? 70 : 50, pct = F > 0 && kg > 0 ? need / F * 100 : null;
+      var ok = pct == null ? "" : (pct <= lim ? '<span class="ok160">OK</span>' : '<span class="ng160">過高，建議加大缸徑</span>');
+      h += '<tr data-f="' + c.id + '"><td>' + (c.no || "—") + "</td><td>" + esc((c.props.tag ? c.props.tag + " " : "") + (SYM[c.type] || {}).nm) + (c.props.model ? "<br><small>" + esc(c.props.model) + "</small>" : "") + "</td><td>" + D + (cc.twin ? "×2" : "") + (cc.thru ? "（雙出桿）" : "") + "</td><td>" + d + "</td><td>" + Fp.toFixed(0) + "</td><td>" + (Fr ? Fr.toFixed(0) : "—") + '</td><td><input type="number" min="0" step="0.1" data-k="kg" value="' + (kg || "") + '" placeholder="0" style="width:70px"></td><td><select data-k="mt">' + MT.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === mt ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") + "</select></td><td>" + (pct == null ? "—" : pct.toFixed(0) + "%") + "</td><td>" + ok + "</td></tr>";
+    });
+    h += "</table><div class=\"note\" style=\"margin-top:6px\">理論出力＝壓力×活塞面積（拉力扣掉活塞桿；雙軸缸兩支活塞×2；雙出桿推拉都扣活塞桿）。水平以摩擦係數 0.3 估算；有導軌、加減速或衝擊時請再放大餘裕。缸徑、桿徑在上面的表格修改。</div>";
+    box.innerHTML = h;
+  }
+  $("pg-air").addEventListener("change", function (e) {
+    var t = e.target, tr = t.closest && t.closest("tr[data-f]"); if (!tr) return;
+    var c = findComp(tr.getAttribute("data-f")); if (!c) return;
+    c.props.load = c.props.load || {};
+    if (t.getAttribute("data-k") === "kg") c.props.load.kg = parseFloat(t.value) || 0; else c.props.load.mt = t.value;
+    autosave(); forceTable();
+  });
+  $("pg-air").addEventListener("input", function (e) { if (e.target.id === "air-p" || (e.target.closest && e.target.closest("#airwrap"))) setTimeout(forceTable, 0); });
+  var _ra = window.refreshAir;
+  window.refreshAir = function () { var r = _ra.apply(this, arguments); try { forceTable(); } catch (e) {} return r; };
+
+  /* =====================================================================
+     11. I/O 點位表
+     ===================================================================== */
+  var COIL = { v52s: ["14"], v32s: ["14"], v32so: ["14"], v22: ["14"], v22no: ["14"], v52d: ["14", "12"], v53c: ["14", "12"], v53o: ["14", "12"], v53e: ["14", "12"], vac_mod: ["14", "12"] };
+  var INP = { psw_e: "壓力開關", vac_sw: "真空開關", flowsw: "流量開關", reed: "磁簧開關" };
+  function verb(c, t) {
+    if (/^gripper/.test(c.type)) return t ? "夾持" : "放開";
+    if (c.type === "rotary") return t ? "旋轉" : "回轉";
+    if (/^pad/.test(c.type)) return t ? "吸真空" : "破真空";
+    return t ? "伸出" : "縮回";
+  }
+  function coilEffect(v, coil) {
+    /* 用模擬器算：只有這個線圈通電時，接在這顆閥後面的致動器會怎麼動 */
+    var S = window.__sim; if (!S) return "";
+    var keep = { coil: S.S.coil, vs: S.S.vs, man: S.S.man, pilot: S.S.pilot, force: S.S.force, cut: S.S.cut };
+    var out = [];
+    try {
+      S.S.coil = {}; S.S.vs = {}; S.S.man = {}; S.S.pilot = {}; S.S.force = {}; S.S.cut = false;
+      S.S.force[v.id] = coil === "14" ? "a" : "b";
+      var net = S.compute();
+      ctrlActs(v).forEach(function (a) {
+        if (/^pad/.test(a.type)) { var vp = S.pst(net, a.id + ".V"); if (vp === "Q") out.push((aLab(a) || "吸盤") + " 吸真空"); else if (vp === "P") out.push((aLab(a) || "吸盤") + " 破真空（吹氣）"); return; }
+        var r = S.actTarget(a, net); if (r && r.t != null) out.push(aLab(a) + " " + verb(a, r.t));
+      });
+      if (v.type === "vac_mod") out = [coil === "14" ? "真空吸附" : "真空破壞"];
+    } catch (e) {}
+    finally { S.S.coil = keep.coil; S.S.vs = keep.vs; S.S.man = keep.man; S.S.pilot = keep.pilot; S.S.force = keep.force; S.S.cut = keep.cut; }
+    return out.join("、");
+  }
+  function ctrlActs(v) {
+    var M = adj(), acts = {};
+    portsOf(v).forEach(function (p) {
+      if (p.id === "1" || p.id === "3" || p.id === "5") return;
+      reach(v.id + "." + p.id, M, true).forEach(function (r) { var c = cmp(r); if (c && c.id !== v.id && (CYL.test(c.type) || /^pad/.test(c.type) || c.type === "vac_gen")) acts[c.id] = c; });
+    });
+    /* 真空產生器 → 找它的吸盤 */
+    Object.keys(acts).forEach(function (id) { var c = acts[id]; if (c.type === "vac_gen") { delete acts[id]; reach(c.id + ".V", M, false).forEach(function (r) { var p = cmp(r); if (p && /^pad/.test(p.type)) acts[p.id] = p; }); } });
+    return Object.keys(acts).map(function (k) { return acts[k]; });
+  }
+  function ioRows() {
+    var out = [], inp = [];
+    state.comps.slice().sort(function (a, b) { return (a.no || 0) - (b.no || 0); }).forEach(function (c) {
+      if (c.props && c.props.bomEx) return;
+      var p = c.props, io = p.io || {};
+      if (COIL[c.type]) COIL[c.type].forEach(function (k) {
+        var auto = coilEffect(c, k);
+        out.push({ kind: "Y", id: c.id, k: k, no: c.no, tag: vLab(c), what: "線圈 " + k + (c.type === "v52s" || c.type === "v32s" || c.type === "v32so" || c.type === "v22" || c.type === "v22no" ? "" : (k === "14" ? "（左）" : "（右）")), auto: auto, addr: io[k] || "", memo: (p.ioMemo || {})[k] || "", model: p.model || "" });
+      });
+      if (c.type === "itv") out.push({ kind: "AO", id: c.id, k: "AO", no: c.no, tag: vLab(c), what: "壓力設定（類比輸出）", auto: "", addr: io.AO || "", memo: (p.ioMemo || {}).AO || "", model: p.model || "" });
+      if (INP[c.type]) inp.push({ kind: "X", id: c.id, k: "S", no: c.no, tag: vLab(c), what: INP[c.type], auto: "", addr: io.S || "", memo: (p.ioMemo || {}).S || "", model: p.model || "" });
+      if (CYL.test(c.type)) {
+        var rs = (p.accessories || []).filter(function (a) { return /磁簧|感測|sensor|^D-/i.test((a.nm || "") + " " + (a.model || "")); });
+        var nr = rs.reduce(function (s, a) { return s + (a.qty || 1); }, 0);
+        if (nr) [["r1", verb(c, 1) + "端"], ["r0", verb(c, 0) + "端"]].slice(0, Math.min(2, nr)).forEach(function (x) {
+          inp.push({ kind: "X", id: c.id, k: x[0], no: c.no, tag: aLab(c), what: "磁簧開關：" + x[1], auto: "", addr: io[x[0]] || "", memo: (p.ioMemo || {})[x[0]] || "", model: rs[0].model || "" });
+        });
+      }
+    });
+    return out.concat(inp);
+  }
+  function ioTable() {
+    var box = $("io160"); if (!box) return;
+    var R = ioRows();
+    if (!R.length) { box.innerHTML = '<div class="note">圖面沒有電磁閥、壓力開關或磁簧開關。（氣缸配件加入「磁簧開關」會自動列入輸入）</div>'; return; }
+    var h = '<table class="t io160"><tr><th>類別</th><th>位址</th><th>編號</th><th>標籤</th><th>點位</th><th>動作（自動判斷）</th><th>型號</th><th>備註</th></tr>';
+    R.forEach(function (r, i) {
+      h += '<tr data-i="' + i + '"><td><span class="k160 ' + r.kind + '">' + (r.kind === "Y" ? "輸出" : r.kind === "X" ? "輸入" : "類比輸出") + "</span></td>" +
+        '<td><input data-k="addr" value="' + esc(r.addr) + '" placeholder="' + (r.kind === "X" ? "X0" : "Y0") + '" style="width:70px"></td><td class="go160" data-go="' + r.id + '" title="點一下跳到圖上">' + (r.no || "") + "</td><td>" + esc(r.tag) + "</td><td>" + esc(r.what) + "</td><td>" + esc(r.auto) + "</td><td>" + esc(r.model) + '</td><td><input data-k="memo" value="' + esc(r.memo) + '" placeholder="例：A 缸上升" style="width:100%;min-width:120px"></td></tr>';
+    });
+    box.innerHTML = h + "</table>";
+    box.__rows = R;
+  }
+  $("io160").addEventListener("input", function (e) {
+    var t = e.target, tr = t.closest("tr[data-i]"); if (!tr) return;
+    var r = ($("io160").__rows || [])[+tr.getAttribute("data-i")]; if (!r) return;
+    var c = findComp(r.id); if (!c) return;
+    if (t.getAttribute("data-k") === "addr") { c.props.io = c.props.io || {}; c.props.io[r.k] = t.value.trim(); }
+    else { c.props.ioMemo = c.props.ioMemo || {}; c.props.ioMemo[r.k] = t.value; }
+    autosave();
+  });
+  $("io160").addEventListener("click", function (e) { var td = e.target.closest("td.go160"); if (td) goComp(td.getAttribute("data-go")); });
+  function ioData() { var R = ioRows(); return [["類別", "位址", "編號", "標籤", "點位", "動作", "型號", "備註"]].concat(R.map(function (r) { return [r.kind === "Y" ? "輸出" : r.kind === "X" ? "輸入" : "類比輸出", r.addr, r.no || "", r.tag, r.what, r.auto, r.model, r.memo]; })); }
+  $("b-io-csv").addEventListener("click", function () {
+    var L = ioData().map(function (r) { return r.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(","); });
+    deliverFile((state.meta.name || "IO") + "_IO表.csv", "﻿" + L.join("\r\n"), "text/csv");
+  });
+  function copyTSV(rows, msg) {
+    var t = rows.map(function (r) { return r.map(function (v) { return String(v == null ? "" : v).replace(/\t|\n/g, " "); }).join("\t"); }).join("\n");
+    var ok = function () { say(msg); };
+    try { navigator.clipboard.writeText(t).then(ok, function () { fb(); }); } catch (e) { fb(); }
+    function fb() { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch (er) { say("複製失敗"); } ta.remove(); }
+  }
+  $("b-io-copy").addEventListener("click", function () { copyTSV(ioData(), "已複製 I/O 表，到 Excel 按 Ctrl+V"); });
+  $("b-io-auto").addEventListener("click", function () {
+    var R = ioRows(), y = 0, x = 0, a = 0, filled = R.some(function (r) { return r.addr; });
+    var go = function () { R.forEach(function (r) { var c = findComp(r.id); if (!c) return; c.props.io = c.props.io || {}; c.props.io[r.k] = r.kind === "Y" ? "Y" + (y++) : r.kind === "X" ? "X" + (x++) : "AO" + (a++); }); autosave(); ioTable(); say("已依順序編好位址，可以再手動修改"); };
+    if (filled) uiConfirm("自動編位址會覆蓋已經填的位址，要繼續嗎？", go, "覆蓋", true); else go();
+  });
+
+  /* =====================================================================
+     12. 斷電・斷氣狀態
+     ===================================================================== */
+  function holdType(vs) { return vs.some(function (v) { return v.type === "v52d" || v.type === "v52pd"; }); }
+  function stateOf(c, cut) {
+    var S = window.__sim, keep = { coil: S.S.coil, vs: S.S.vs, man: S.S.man, pilot: S.S.pilot, force: S.S.force, cut: S.S.cut };
+    var tmp = [];
+    try {
+      S.S.coil = {}; S.S.vs = {}; S.S.man = {}; S.S.pilot = {}; S.S.force = null; S.S.cut = !!cut;
+      /* 斷氣：氣源那一端視為排空（主管路的殘壓會洩掉） */
+      if (cut) state.comps.forEach(function (q) { if (q.type !== "air_source") return; var v = { id: "__v160_" + q.id, type: "silencer", x: -99999, y: -99999, rot: 0, mir: 0, props: {} }; state.comps.push(v); state.docks = state.docks || []; var d = { a: q.id + ".OUT", b: v.id + ".1" }; state.docks.push(d); tmp.push([v, d]); });
+      var net = S.compute();
+      if (/^pad/.test(c.type)) return { pad: S.pst(net, c.id + ".V") };
+      var A = S.pst(net, c.id + ".A"), B = hasP(c, "B") ? S.pst(net, c.id + ".B") : null;
+      return { r: S.actTarget(c, net), A: A, B: B };
+    } finally {
+      tmp.forEach(function (t) { var i = state.comps.indexOf(t[0]); if (i >= 0) state.comps.splice(i, 1); i = state.docks.indexOf(t[1]); if (i >= 0) state.docks.splice(i, 1); });
+      S.S.coil = keep.coil; S.S.vs = keep.vs; S.S.man = keep.man; S.S.pilot = keep.pilot; S.S.force = keep.force; S.S.cut = keep.cut;
+    }
+  }
+  function hasP(c, id) { return portsOf(c).some(function (p) { return p.id === id; }); }
+  function safeRows() {
+    if (!window.__sim) return [];
+    var rows = [];
+    state.comps.filter(function (c) { return (CYL.test(c.type) || /^pad/.test(c.type)) && !(c.props && c.props.bomEx); }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); }).forEach(function (c) {
+      var vs = ctrlValves(c), off = "", air = "", risk = "", lab = aLab(c);
+      if (/^pad/.test(c.type)) {
+        var s1 = stateOf(c, false), s2 = stateOf(c, true);
+        off = s1.pad === "Q" ? "持續吸住" : "放開（真空消失）";
+        air = s2.pad === "Q" ? "維持真空（止回閥保持）" : "真空消失，工件會掉落";
+        if (s2.pad !== "Q") risk = "工件掉落";
+        if (s1.pad !== "Q") risk = risk || "斷電放開";
+      } else {
+        if (!vs.length) { off = "（沒有接到方向閥）"; air = "—"; }
+        else {
+          var a = stateOf(c, false);
+          if (holdType(vs)) off = "維持斷電前的位置（雙線圈閥保持）";
+          else if (a.r && a.r.t === 1) off = verb(c, 1) + "（停在" + verb(c, 1) + "端）";
+          else if (a.r && a.r.t === 0) off = verb(c, 0) + "（回到" + verb(c, 0) + "端）";
+          else if (a.A === "P" && a.B === "P") off = "兩側加壓，停在當下位置";
+          else if (a.A !== "P" && a.B !== "P" && (a.A === "V" || a.B === "V")) off = "兩側排氣，無出力、可被外力推動";
+          else off = "封閉保持，停在當下位置";
+          var b = stateOf(c, true);
+          if (b.r && b.r.t != null && (c.type === "cyl_single" || c.type === "cyl_spe" || c.type === "cyl_stop" || c.type === "bellows")) air = "彈簧作用：" + verb(c, b.r.t);
+          else if (b.A === "-" && (b.B === "-" || b.B === null)) air = "管內封閉，暫時保持位置（會慢慢洩漏）";
+          else if ((b.A === "-") !== (b.B === "-") && b.B !== null) air = "單側被止回閥封住，撐住負載方向（短時間保持）";
+          else air = "失去出力，可被外力推動";
+          var mt = (c.props.load || {}).mt;
+          if (/失去出力|無出力/.test(air + off)) risk = /^gripper/.test(c.type) ? "夾爪鬆開，工件可能掉落" : (mt === "vu" || mt === "vd" ? "垂直負載會下滑" : (mt === "h" ? "" : "~若裝在垂直方向會下滑"));
+        }
+      }
+      rows.push({ id: c.id, no: c.no, lab: lab, nm: (SYM[c.type] || {}).nm, valve: vs.map(vLab).join("、") || "—", off: off, air: air, risk: risk });
+    });
+    return rows;
+  }
+  function safeTable() {
+    var box = $("safe160"); if (!box) return;
+    var R = safeRows();
+    if (!R.length) { box.innerHTML = '<div class="note">圖面沒有氣缸、夾爪或吸盤。</div>'; return; }
+    box.innerHTML = '<table class="t sf160"><tr><th>編號</th><th>代號</th><th>元件</th><th>控制閥</th><th>斷電時</th><th>斷氣時</th><th>注意</th></tr>' + R.map(function (r) {
+      return '<tr><td class="go160" data-go="' + r.id + '" title="點一下跳到圖上">' + (r.no || "") + "</td><td><b>" + esc(r.lab) + "</b></td><td>" + esc(r.nm) + "</td><td>" + esc(r.valve) + "</td><td>" + esc(r.off) + "</td><td>" + esc(r.air) + "</td><td>" + (r.risk ? (r.risk.charAt(0) === "~" ? '<span class="wn160">' + esc(r.risk.slice(1)) + "</span>" : '<span class="ng160">' + esc(r.risk) + "</span>") : "") + "</td></tr>";
+    }).join("") + "</table><div class=\"note\" style=\"margin-top:6px\">依圖面配管與閥的種類推算，實際狀態還會受負載、洩漏、殘壓影響。垂直軸、夾持重物的地方建議用中位封閉閥、先導式止回閥或機械鎖。</div>";
+  }
+  $("safe160").addEventListener("click", function (e) { var td = e.target.closest("td.go160"); if (td) goComp(td.getAttribute("data-go")); });
+  $("b-safe-copy").addEventListener("click", function () { copyTSV([["編號", "代號", "元件", "控制閥", "斷電時", "斷氣時", "注意"]].concat(safeRows().map(function (r) { return [r.no || "", r.lab, r.nm, r.valve, r.off, r.air, String(r.risk).replace(/^~/, "")]; })), "已複製斷電・斷氣狀態表"); });
+  window.__io160 = function () { try { ioTable(); } catch (e) { console.warn(e); } try { safeTable(); } catch (e) { console.warn(e); } };
+  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
+
+  /* =====================================================================
+     13. 樣式
+     ===================================================================== */
+  var st = document.createElement("style");
+  st.textContent = [
+    /* 模擬：不蓋其他分頁；寬螢幕時收起下方重複的按鈕列、左欄 */
+    "body:not(.tab-draw) #simpanel,body:not(.tab-draw) #simbar,body:not(.tab-draw) #simtour{display:none!important}",
+    "@media (min-width:1101px){body.sim138 #simbar{display:none!important}body.sim138 #pg-draw.wrap{grid-template-columns:0 minmax(0,1fr) var(--rw)!important}body.sim138 #side-l{visibility:hidden}}",
+    "#dia160{display:flex;gap:6px;margin:4px 0 6px;flex-wrap:wrap}#dia160 .btn{padding:3px 9px;font-size:12px}",
+    ".big160 .dlgbox{width:min(1100px,94vw);max-width:none}.big160 .bh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.big160 .bh span{flex:1;color:#607D8B;font-size:12px}.big160 .bb{overflow:auto;max-height:76vh}.big160 .bb{text-align:center}.big160 .bb svg{max-width:100%;height:auto!important}",
+    "a.dg160{color:#C62828;text-decoration:underline;cursor:pointer}",
+    /* 多選面板 */
+    "#insp-m160{padding:12px 14px;display:flex;flex-direction:column;gap:10px}#insp-m160[hidden]{display:none}",
+    ".m160h{font-weight:700;font-size:14px;color:#111}.m160t{font-size:11.5px;color:#78909C;line-height:1.5}",
+    ".m160s{border:1px solid #E5E7EB;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}.m160s b{font-size:12.5px}.m160s select{width:100%}",
+    ".m160b{display:flex;flex-wrap:wrap;gap:6px}.m160b .btn{padding:4px 10px;font-size:12px}.m160b .btn.dg,.btn.dg{color:#C62828;border-color:#F3C2C2}",
+    ".m160c{display:flex;flex-wrap:wrap;gap:5px}.m160c button{width:22px;height:22px;border-radius:4px;border:2px solid #E6E5E3;cursor:pointer;padding:0}.m160c button.on{border-color:#111;box-shadow:0 0 0 1px #fff inset}",
+    ".w160{margin-top:10px}",
+    /* 跳到元件 */
+    "td.go160{color:#1565C0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}td.go160:hover{background:#EEF5FF}",
+    ".fl160{fill:none;stroke:#E4002B;stroke-width:3;vector-effect:non-scaling-stroke;pointer-events:none;animation:fl160 .5s ease-in-out 3}@keyframes fl160{50%{stroke-opacity:.15}}",
+    /* 搜尋 */
+    "#find160{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(460px,92vw);background:#fff;border:1px solid #D0D7DE;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.2);z-index:9300;overflow:hidden}",
+    "#find160 .fb{display:flex;align-items:center;border-bottom:1px solid #ECEFF1}#find160 input{flex:1;border:0;padding:11px 14px;font-size:14px;outline:none}#find160 .x{border:0;background:none;font-size:20px;padding:0 12px;cursor:pointer;color:#78909C}",
+    "#find160 .fl{max-height:50vh;overflow:auto}#find160 .fi{padding:7px 14px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:baseline}#find160 .fi.on,#find160 .fi:hover{background:#F1F6FD}#find160 .fi .n{color:#90A4AE;min-width:22px}#find160 .fi .m{margin-left:auto;color:#78909C;font-size:12px}#find160 .no{padding:12px 14px;color:#90A4AE;font-size:13px}",
+    /* 配件列：名稱、廠商、型號、數量 */
+    ".acc-it{display:grid;grid-template-columns:1fr 1fr 1fr 44px 26px;gap:4px;margin-bottom:4px}.acc-it input{min-width:0;width:100%!important}.acc-it .a-x{padding:2px 0!important}",
+    "#cm-accw .r input{min-width:0}",
+    /* 出力、I/O、安全表 */
+    ".ok160{color:#2E7D32;font-weight:700}.ng160{color:#C62828;font-weight:700}.wn160{color:#B26A00}",
+    "table.f160 input,table.f160 select,table.io160 input{font-size:12px}",
+    ".k160{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700}.k160.Y{background:#E8F1FB;color:#1565C0}.k160.X{background:#E8F5E9;color:#2E7D32}.k160.AO{background:#FFF3E0;color:#E65100}",
+    "table.ag160,input.ag160{font-size:12px}#bomagg input.ag160{width:100%;min-width:90px;border:1px solid transparent;background:transparent;padding:3px 4px;border-radius:4px}#bomagg input.ag160:hover,#bomagg input.ag160:focus{border-color:#CFD8DC;background:#fff}",
+    "@media (max-width:520px){.topbar .tabs .tab{font-size:0!important;padding:0 7px!important}.topbar .tabs .tab::after{content:attr(data-s);font-size:12px}#m-name{min-width:0;width:100%}#b-help138{display:none}.topbar .tb-l{gap:6px}}"
+  ].join("\n");
+  document.head.appendChild(st);
+  try { render(); } catch (e) {}
+})();
