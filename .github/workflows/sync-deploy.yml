@@ -44,6 +44,7 @@ jobs:
             echo "Notion 沒有變更"
           else
             git commit -m "同步 Notion 氣壓迴路後端 $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main || true
             git push
           fi
 
