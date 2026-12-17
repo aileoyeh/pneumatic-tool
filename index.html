@@ -11,7 +11,7 @@ window.addEventListener("error",function(e){add("ERR "+(e.message||"")+" @"+(e.f
 window.addEventListener("unhandledrejection",function(e){add("REJ "+(e.reason&&(e.reason.stack||e.reason.message)||e.reason));});
 ["error","warn"].forEach(function(k){var o=console[k];console[k]=function(){try{add(k.toUpperCase()+" "+[].map.call(arguments,function(a){return a&&a.stack?a.stack:typeof a=="object"?JSON.stringify(a):String(a)}).join(" "));}catch(_){}return o.apply(console,arguments);};});
 document.addEventListener("DOMContentLoaded",function(){add("（載入完成）");});})();</script>
-<link rel="stylesheet" href="css/app.css?v=1.6.5">
+<link rel="stylesheet" href="css/app.css?v=1.6.6">
 </head>
 <body>
 <div class="topbar">
@@ -158,32 +158,32 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
   <div class="btnrow" style="margin-top:8px"><button class="btn pri" id="mo-copy">複製</button><button class="btn" id="mo-import" style="display:none">匯入</button><button class="btn" id="mo-close">關閉</button></div>
 </div></div>
 
-<script src="js/01-base-dialog.js?v=1.6.5"></script>
-<script src="js/02-core.js?v=1.6.5"></script>
-<script src="js/03-sim-engine.js?v=1.6.5"></script>
-<script src="js/04-basic-modules.js?v=1.6.5"></script>
-<script src="js/05-v129-wiring.js?v=1.6.5"></script>
-<script src="js/06-v130-toolbar.js?v=1.6.5"></script>
-<script src="js/07-v131-island.js?v=1.6.5"></script>
-<script src="js/08-v132-island-wire.js?v=1.6.5"></script>
-<script src="js/09-v133-text.js?v=1.6.5"></script>
-<script src="js/10-v134-check.js?v=1.6.5"></script>
-<script src="js/11-v135-bom.js?v=1.6.5"></script>
-<script src="js/12-v136-bom-ui.js?v=1.6.5"></script>
-<script src="js/13-v137-template.js?v=1.6.5"></script>
-<script src="data/modlib.js?v=1.6.5"></script>
-<script src="js/15-v138-layout.js?v=1.6.5"></script>
-<script src="js/16-v138-modlib-ui.js?v=1.6.5"></script>
-<script src="js/17-v138-bom-exclude.js?v=1.6.5"></script>
-<script src="js/18-v150-print.js?v=1.6.5"></script>
-<script src="js/19-v150-memo.js?v=1.6.5"></script>
-<script src="js/20-v150-group.js?v=1.6.5"></script>
-<script src="js/21-v160-fixes.js?v=1.6.5"></script>
-<script src="js/22-v161-jis.js?v=1.6.5"></script>
-<script src="js/23-v161-manifold.js?v=1.6.5"></script>
-<script src="js/24-v162-dispense.js?v=1.6.5"></script>
-<script src="js/25-v162-smc-festo.js?v=1.6.5"></script>
-<script src="js/26-v162-cyl-model.js?v=1.6.5"></script>
-<script src="js/27-v164-backend-data.js?v=1.6.5"></script>
+<script src="js/01-base-dialog.js?v=1.6.6"></script>
+<script src="js/02-core.js?v=1.6.6"></script>
+<script src="js/03-sim-engine.js?v=1.6.6"></script>
+<script src="js/04-basic-modules.js?v=1.6.6"></script>
+<script src="js/05-v129-wiring.js?v=1.6.6"></script>
+<script src="js/06-v130-toolbar.js?v=1.6.6"></script>
+<script src="js/07-v131-island.js?v=1.6.6"></script>
+<script src="js/08-v132-island-wire.js?v=1.6.6"></script>
+<script src="js/09-v133-text.js?v=1.6.6"></script>
+<script src="js/10-v134-check.js?v=1.6.6"></script>
+<script src="js/11-v135-bom.js?v=1.6.6"></script>
+<script src="js/12-v136-bom-ui.js?v=1.6.6"></script>
+<script src="js/13-v137-template.js?v=1.6.6"></script>
+<script src="data/modlib.js?v=1.6.6"></script>
+<script src="js/15-v138-layout.js?v=1.6.6"></script>
+<script src="js/16-v138-modlib-ui.js?v=1.6.6"></script>
+<script src="js/17-v138-bom-exclude.js?v=1.6.6"></script>
+<script src="js/18-v150-print.js?v=1.6.6"></script>
+<script src="js/19-v150-memo.js?v=1.6.6"></script>
+<script src="js/20-v150-group.js?v=1.6.6"></script>
+<script src="js/21-v160-fixes.js?v=1.6.6"></script>
+<script src="js/22-v161-jis.js?v=1.6.6"></script>
+<script src="js/23-v161-manifold.js?v=1.6.6"></script>
+<script src="js/24-v162-dispense.js?v=1.6.6"></script>
+<script src="js/25-v162-smc-festo.js?v=1.6.6"></script>
+<script src="js/26-v162-cyl-model.js?v=1.6.6"></script>
+<script src="js/27-v164-backend-data.js?v=1.6.6"></script>
 </body>
 </html>
