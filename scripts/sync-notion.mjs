@@ -101,7 +101,7 @@ function builtinLib() {
 
 /* 「圖面資料」程式碼區塊 → c / w */
 function parseDrawing(txt) {
-  const c = [], w = [];
+  const c = [], w = [], states = [];
   for (const line of String(txt).split(/\r?\n/)) {
     const f = line.split('|');
     if (f[0] === 'C' && f.length >= 8) {
@@ -115,9 +115,12 @@ function parseDrawing(txt) {
       if (route.length >= 2 || f[5]) a.push(route.length >= 2 ? route : []);
       if (f[5]) a.push(f[5]);
       w.push(a);
+    } else if (f[0] === 'S' && f.length >= 3) {
+      const ports = f[2].split(/[;,，、]/).map(x => x.split('=').map(y => y.trim())).filter(x => x.length === 2 && x[0]);
+      states.push({ state: f[1], ports, checked: f[3] !== '0' });
     }
   }
-  return { c, w };
+  return { c, w, states };
 }
 /* 工具「檔案→存檔」的 .json → c / w */
 function fromState(o) {
@@ -170,7 +173,17 @@ async function syncModules(base) {
       const code = (await children(pg.id)).find(b => b.type === 'code');
       if (code) drawing = parseDrawing(plain(code.code.rich_text));
     }
-    if (drawing && drawing.c.length) { m.c = drawing.c; m.w = drawing.w; }
+    if (drawing && drawing.c.length) {
+      // Notion 圖面沒有存管線顏色：同一條管線（起點、終點相同）沿用上一版的顏色
+      const old = new Map((m.w || []).map(x => [x[0] + '>' + x[1], x]));
+      drawing.w = drawing.w.map(x => {
+        const o = old.get(x[0] + '>' + x[1]);
+        if (o && o[4] && !x[4]) { const y = x.slice(0, 3); y.push(x[3] && x[3].length ? x[3] : (o[3] || [])); y.push(o[4]); return y; }
+        return x;
+      });
+      m.c = drawing.c; m.w = drawing.w;
+      if (drawing.states?.length && !(m.states && m.states.length)) m.states = drawing.states;
+    }
     if (!m.c || !m.c.length) { warn(`${id}：沒有圖面（頁面沒有「圖面資料」區塊、也沒附迴路檔），未發布`); continue; }
     const text = JSON.stringify([m.name, m.use, m.sel, m.warn, m.keys, m.c]);
     if (!/^[A-Za-z]{1,3}\d{1,3}[A-Za-z0-9_-]{0,8}$/.test(id)) { warn(`${id}：編號格式不對（例 H26），未發布`); continue; }
