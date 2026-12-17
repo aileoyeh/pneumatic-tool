@@ -96,7 +96,9 @@ function actList(){return state.comps.filter(function(c){return ACTS[c.type]}).s
 function valveList(){return state.comps.filter(ctrlable).sort(function(a,b){return(a.no||0)-(b.no||0)})}
 function labels(){var m={},used={},Ls=actList();Ls.forEach(function(c){var t=String(c.props.tag||"").trim();if(t&&!used[t.toUpperCase()]){m[c.id]=t;used[t.toUpperCase()]=1}});var k=0;Ls.forEach(function(c){if(m[c.id])return;var s;do{s=String.fromCharCode(65+k%26)+(k>=26?String(Math.floor(k/26)):"");k++}while(used[s.toUpperCase()]);m[c.id]=s;used[s.toUpperCase()]=1});return m}
 function vlabel(c){return (window.escH||String)(String(c.props.tag||"").trim()||("V"+(c.no||"")))}/* v1.6.3：只用在 HTML，先轉義 */
-function byLabel(lb){var m=labels(),u=String(lb).toUpperCase();return actList().filter(function(c){return m[c.id].toUpperCase()===u})[0]}
+function byLabel(lb){var m=labels(),u=String(lb).replace(/\s+/g,"").toUpperCase();return actList().filter(function(c){return m[c.id].replace(/\s+/g,"").toUpperCase()===u})[0]}
+/* v1.8.0：標籤含空白（如「X 橫移」）時先合併成無空白，避免被拆成兩段 */
+function joinSpacedLabels(s){try{var L=Object.values(labels()).filter(function(t){return /\s/.test(t)}).sort(function(a,b){return b.length-a.length});L.forEach(function(t){var re=new RegExp(t.trim().split(/\s+/).map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}).join("\\s+"),"gi");s=s.replace(re,t.replace(/\s+/g,""))})}catch(e){}return s}
 /* ---------- 閥位搜尋：找出能讓目標致動器動作的閥位組合 ---------- */
 function statesOf(c){return V3[c.type]?["a","b","m"]:["a","b"]}
 function goalOK(goals,net){return goals.every(function(g){return actTarget(g.c,net).t===g.t})}
@@ -114,7 +116,7 @@ function applyState(c,s){var id=c.id,k=ELEC[c.type];
  if(k==="3"){SIM.coil[id+":14"]=(s==="a");SIM.coil[id+":12"]=(s==="b")}}
 function releasePulses(){SIM.pulse.forEach(function(id){SIM.coil[id+":14"]=false;SIM.coil[id+":12"]=false});SIM.pulse=[]}
 /* ---------- 動作順序 ---------- */
-function parseSeq(txt){var s=String(txt||"").replace(/＋/g,"+").replace(/[－−–]/g,"-").replace(/[，,；;→]/g," ");var toks=s.split(/\s+/).filter(Boolean);if(!toks.length){var au9=window.__autoSeq129&&window.__autoSeq129();if(au9){toks=au9.split(/\s+/);var sq9=document.getElementById("sim-seq");if(sq9)sq9.value=au9;try{state.meta=state.meta||{};state.meta.simSeq=au9}catch(e){}if(window.__toast)window.__toast("未輸入動作順序：已自動產生「"+au9+"」往復")}else throw"請先輸入動作順序，例如：A+ B+ B- A-"}
+function parseSeq(txt){var s=String(txt||"").replace(/＋/g,"+").replace(/[－−–]/g,"-").replace(/[，,；;→]/g," ");s=joinSpacedLabels(s);var toks=s.split(/\s+/).filter(Boolean);if(!toks.length){var au9=window.__autoSeq129&&window.__autoSeq129();if(au9){toks=joinSpacedLabels(au9).split(/\s+/).filter(Boolean);var sq9=document.getElementById("sim-seq");if(sq9)sq9.value=au9;try{state.meta=state.meta||{};state.meta.simSeq=au9}catch(e){}if(window.__toast)window.__toast("未輸入動作順序：已自動產生「"+au9+"」往復")}else throw"請先輸入動作順序，例如：A+ B+ B- A-"}
  return toks.map(function(tk){var st={moves:[],wait:0,raw:tk};tk.split("&").forEach(function(p){if(!p)return;var m=/^[Tt](\d+(?:\.\d+)?)$/.exec(p);if(m){st.wait=Math.max(st.wait,parseFloat(m[1]));return}var m2=/^(.+?)([+\-])$/.exec(p);if(!m2)throw"無法解析「"+p+"」（格式：A+ / A- / A+&B+ / T1.5）";var c=byLabel(m2[1]);if(!c)throw"找不到致動器「"+m2[1]+"」（可用："+Object.values(labels()).join("、")+"）";st.moves.push({c:c,t:m2[2]==="+"?1:0})});return st})}
 function snap(){var o={};actList().forEach(function(c){o[c.id]=SIM.pos[c.id]||0});return o}
 function msg(h,cls){var m=$("sim-msg");if(m){m.innerHTML=h;m.style.color=cls==="err"?"#C62828":(cls==="ok"?"#2E7D32":"#37474F")}}
