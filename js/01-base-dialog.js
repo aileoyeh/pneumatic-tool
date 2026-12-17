@@ -1,5 +1,5 @@
 /* ===== v1.38 基礎：版本號（只寫在這裡）＋頁面內對話框（取代 alert / confirm / prompt） ===== */
-window.APP_VER = "1.6.6";
+window.APP_VER = "1.6.7";
 (function () {
   "use strict";
   function box(html, onKey) {

@@ -209,7 +209,7 @@
   }
 
   /* ---------- 「列印」改成：進入頁面設定 ---------- */
-  $("b-print").addEventListener("click", function (e) { e.stopImmediatePropagation(); e.preventDefault(); if (!pm) enter(); else preview(); }, true);
+  $("b-print").addEventListener("click", function (e) { e.stopImmediatePropagation(); e.preventDefault(); var mf = $("m-file"), bf = $("b-file"); if (mf && mf.classList.contains("open")) { mf.classList.remove("open"); if (bf) bf.setAttribute("aria-expanded", "false"); } if (!pm) enter(); else preview(); }, true);
   var pr = $("b-print"); if (pr) pr.firstChild && (pr.title = "設定 A4 頁框、預覽，再一次列印多頁");
   document.addEventListener("keydown", function (e) {
     if (!pm || e.key !== "Escape") return; var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return; if (pv) return;
