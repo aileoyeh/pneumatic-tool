@@ -48,6 +48,9 @@ jobs:
             git push
           fi
 
+      - name: 產生離線單檔版
+        run: node scripts/build-offline.mjs dist/pneumatic-tool-offline.html
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
