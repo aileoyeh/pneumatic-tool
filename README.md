@@ -4,5 +4,5 @@
 
 網站：https://aileoyeh.github.io/pneumatic-tool/
 
-影片教學 : https://youtu.be/A3em1xNh9kQ
+影片教學 : https://youtu.be/ku-vrebH5hM
 
