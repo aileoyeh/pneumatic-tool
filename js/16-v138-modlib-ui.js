@@ -55,7 +55,7 @@
       ext(cx - w / 2, cy - h / 2); ext(cx + w / 2, cy + h / 2);
       if (big && c.props.tag && c.type !== "note") {
         var t = document.createElementNS(NSV, "text"); t.textContent = c.props.tag;
-        t.setAttribute("x", cx + w / 2 + 4); t.setAttribute("y", cy - h / 2 + 2); t.setAttribute("font-size", "12"); t.setAttribute("font-weight", "700"); t.setAttribute("fill", "#2783DE");
+        t.setAttribute("x", cx + w / 2 + 4); t.setAttribute("y", cy - h / 2 + 2); t.setAttribute("font-size", "12"); t.setAttribute("font-weight", "700"); t.setAttribute("fill", "#1D66AD");
         g0.appendChild(t); ext(cx + w / 2 + 4 + c.props.tag.length * 8, cy - h / 2);
       }
     });
@@ -155,7 +155,7 @@
     if (!g) { var q = $("lib-q"); if (!q) return; g = document.createElement("details"); g.id = "lib-guide"; g.className = "libguide"; q.parentNode.insertBefore(g, q.nextSibling);
       g.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) detail(b.getAttribute("data-go")); }); }
     g.hidden = !rows;
-    g.innerHTML = '<summary>怎麼選模組</summary><table class="mt">' + rows + '</table><p class="mver"><a href="catalog.html" target="_blank" rel="noopener">開啟完整模組目錄（大圖）</a></p>';
+    g.innerHTML = '<summary>怎麼選模組</summary><table class="mt">' + rows + '</table>';
   }
   function chips() {
     var cnt = {}; LIB.mods.forEach(function (m) { cnt[m.cat] = (cnt[m.cat] || 0) + 1; });

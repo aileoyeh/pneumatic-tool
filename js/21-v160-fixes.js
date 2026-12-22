@@ -172,7 +172,7 @@
     if (g.cv && moved < 5 && innerWidth <= 1100 && innerWidth > 760 && sel && sel.t === "comp") document.body.classList.add("ropen");
   }
   var INL = { check: 1, flowin: 1, flowout: 1, flowmid: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, fr2: 1, aff: 1, afm: 1, qcoup: 1, fitting: 1, fit_s: 1, ballv: 1, vac_filter: 1, flowsw: 1, residual: 1, dryer: 1 };
-  function tryInsert(c) {
+  function findInsert(c) {
     if (!INL[c.type]) return false;
     var ps = portsOf(c); if (ps.length !== 2) return false;
     var refs = ps.map(function (p) { return c.id + "." + p.id; });
@@ -187,7 +187,17 @@
         if (d < 14 && (!best || d < best.d)) best = { w: w, i: i, d: d, P: P };
       }
     });
-    if (!best) return false;
+    return best && { best: best, ps: ps, refs: refs, A: A, B: B };
+  }
+  /* 放開後會插入哪一條管線（拖曳時的預覽用） */
+  function canInsert(c) {
+    var f = findInsert(c); if (!f) return null;
+    var a = f.best.P[f.best.i], b = f.best.P[f.best.i + 1];
+    return Math.abs(a[1] - b[1]) < .5 || Math.abs(a[0] - b[0]) < .5 ? f.best.w.id : null;
+  }
+  function tryInsert(c) {
+    var f = findInsert(c); if (!f) return false;
+    var best = f.best, ps = f.ps, refs = f.refs, A = f.A, B = f.B;
     var a = best.P[best.i], b = best.P[best.i + 1], segH = Math.abs(a[1] - b[1]) < .5, segV = Math.abs(a[0] - b[0]) < .5;
     if (!segH && !segV) return false;
     var compH = Math.abs(A.y - B.y) < .5;
@@ -368,7 +378,7 @@
     var hasClip = false; try { hasClip = !!(clipboard && ((clipboard.comps || []).length)); } catch (e) {}
     window.__cm138([
       { head: "畫布" },
-      hasClip ? { t: "貼上", k: "Ctrl+V", fn: function () { pasteClip(); } } : null,
+      hasClip ? { t: "貼上", k: "Ctrl+V", fn: function () { pasteClip(evtW({ clientX: x, clientY: y })); } } : null,
       { t: "全選", k: "Ctrl+A", fn: selectAll },
       { t: "搜尋元件…", k: "Ctrl+F", fn: openFind },
       { t: uiMode === "wire" ? "結束連線模式" : "連線模式", k: "W", fn: function () { var b = $("b-wire"); if (b) b.click(); } },
@@ -775,7 +785,7 @@
   $("safe160").addEventListener("click", function (e) { var td = e.target.closest("td.go160"); if (td) goComp(td.getAttribute("data-go")); });
   $("b-safe-copy").addEventListener("click", function () { copyTSV([["編號", "代號", "元件", "控制閥", "斷電時", "斷氣時", "注意"]].concat(safeRows().map(function (r) { return [r.no || "", r.lab, r.nm, r.valve, r.off, r.air, String(r.risk).replace(/^~/, "")]; })), "已複製斷電・斷氣狀態表"); });
   window.__io160 = function () { try { ioTable(); } catch (e) { console.warn(e); } try { safeTable(); } catch (e) { console.warn(e); } };
-  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
+  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, inline: function (t) { return !!INL[t]; }, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
 
   /* =====================================================================
      13. 樣式

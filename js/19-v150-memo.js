@@ -231,7 +231,7 @@
       var g0 = cv.querySelector('[data-comp="' + c.id + '"]'); if (!g0 || !g0.parentNode) return;
       var s = sizeOf(c), r = c.rot === 90 || c.rot === 270, w = r ? s.h : s.w, h = r ? s.w : s.h, cx = c.x + s.w / 2, cy = c.y + s.h / 2;
       var g = document.createElementNS(NS, "g"); g.setAttribute("class", "nb150"); g.setAttribute("pointer-events", "none");
-      g.setAttribute("transform", "translate(" + (cx - w / 2 - 6) + "," + (cy - h / 2 - 6) + ")");
+      g.setAttribute("data-nbof", c.id); g.setAttribute("transform", "translate(" + (cx - w / 2 - 6) + "," + (cy - h / 2 - 6) + ")");
       g.innerHTML = '<circle r="7" fill="#111"/><path d="M1.8-2.4v4.1a1.8 1.8 0 0 1-3.6 0v-4.6a1.1 1.1 0 0 1 2.2 0v4.1" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>';
       var tt = document.createElementNS(NS, "title"); tt.textContent = "有規格紀錄：" + (c.props.memo ? c.props.memo.slice(0, 60) : "") + ((c.props.att || []).length ? "（附件 " + c.props.att.length + "）" : ""); g.appendChild(tt);
       g0.parentNode.appendChild(g);
@@ -270,8 +270,8 @@
     ".nt150 .ntdrop{margin-top:8px;border:1.5px dashed #C9CDD3;border-radius:8px;padding:12px;text-align:center;cursor:pointer;background:#FAFAFA;transition:.15s;outline:none}",
     ".nt150 .ntdrop b{display:block;font-size:12.5px;color:#111}.nt150 .ntdrop span{display:block;font-size:11.5px;color:#6B7280;margin-top:3px;line-height:1.5}",
     ".nt150 .ntdrop:hover{border-color:#111;background:#fff}.nt150 .ntdrop:focus{border-color:#111;border-style:solid;background:#fff;box-shadow:0 0 0 3px rgba(17,17,17,.08)}",
-    ".nt150 .ntdrop:focus b::after{content:'　← 現在可以按 Ctrl+V';font-weight:400;color:#2783DE}",
-    ".nt150 .ntdrop.hov{border-color:#2783DE;background:#EEF5FD}",
+    ".nt150 .ntdrop:focus b::after{content:'　← 現在可以按 Ctrl+V';font-weight:400;color:#1D66AD}",
+    ".nt150 .ntdrop.hov{border-color:#1D66AD;background:#EEF5FD}",
     ".lb150{position:fixed;inset:0;background:rgba(10,10,10,.86);z-index:9200;display:flex;flex-direction:column}",
     ".lb150 .lbt{display:flex;align-items:center;gap:12px;color:#fff;padding:10px 16px;flex:none}.lb150 .lbt b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb150 .lbt span{color:#aaa;font-size:12px;flex:1}",
     ".lb150 .lbt button{height:32px;border:1px solid #555;background:transparent;color:#fff;border-radius:4px;padding:0 12px;font:inherit;cursor:pointer}.lb150 .lbt [data-x]{font-size:20px;width:36px;padding:0}",

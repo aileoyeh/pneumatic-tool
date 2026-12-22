@@ -11,45 +11,45 @@ window.addEventListener("error",function(e){add("ERR "+(e.message||"")+" @"+(e.f
 window.addEventListener("unhandledrejection",function(e){add("REJ "+(e.reason&&(e.reason.stack||e.reason.message)||e.reason));});
 ["error","warn"].forEach(function(k){var o=console[k];console[k]=function(){try{add(k.toUpperCase()+" "+[].map.call(arguments,function(a){return a&&a.stack?a.stack:typeof a=="object"?JSON.stringify(a):String(a)}).join(" "));}catch(_){}return o.apply(console,arguments);};});
 document.addEventListener("DOMContentLoaded",function(){add("（載入完成）");});})();</script>
-<link rel="stylesheet" href="css/app.css?v=1.6.7">
+<link rel="stylesheet" href="css/app.css?v=1.7.0">
 </head>
 <body>
 <div class="topbar">
   <div class="tb-l">
     <div class="logo"><span class="apptitle">氣壓迴路圖工具<span class="ver" id="app-ver"></span></span></div>
     <div class="menu" id="m-file">
-      <button class="tbtn" id="b-file" aria-haspopup="true" aria-expanded="false">檔案<i class="caret"></i></button>
+      <button class="tbtn" id="b-file" aria-haspopup="true" aria-expanded="false">檔案</button>
       <div class="dd" id="dd-file" role="menu">
-        <div class="ddsec">圖面</div>
         <button class="ddi" id="b-new138">開新圖面<kbd>Ctrl+Alt+N</kbd></button>
-        <button class="ddi" id="b-open-json">開啟 .json…<kbd>Ctrl+O</kbd></button>
-        <button class="ddi" id="b-save-json">另存 .json<kbd>Ctrl+Shift+S</kbd></button>
+        <button class="ddi" id="b-open-json">開啟檔案…<kbd>Ctrl+O</kbd></button>
+        <button class="ddi" id="b-save-json">另存檔案…<kbd>Ctrl+Shift+S</kbd></button>
         <button class="ddi" id="b-save-local">儲存到瀏覽器<kbd>Ctrl+S</kbd></button>
-        <div class="ddsub"><div class="note">已存在這台電腦的版本（自動暫存一直開著）：</div><div class="savelist" id="savelist"></div></div>
-        <div class="ddsec">輸出</div>
-        <button class="ddi" id="b-png">匯出 PNG（框選範圍）</button>
-        <button class="ddi" id="b-svg">匯出 SVG（框選範圍）</button>
-        <button class="ddi" id="b-print">列印／存 PDF（A4 多頁）<kbd>Ctrl+P</kbd></button>
-        <div class="ddsec">分享</div>
+        <div class="ddsub"><div class="note">存在這台電腦的圖面</div><div class="savelist" id="savelist"></div></div>
+        <div class="ddline"></div>
+        <button class="ddi" id="b-png">匯出 PNG…</button>
+        <button class="ddi" id="b-svg">匯出 SVG…</button>
+        <button class="ddi" id="b-print">列印／存 PDF…<kbd>Ctrl+P</kbd></button>
+        <div class="ddline"></div>
         <button class="ddi" id="b-share">複製分享連結</button>
-        <button class="ddi" id="b-paste">貼上 JSON 匯入</button>
-        <div class="ddsec">說明</div>
-        <div class="ddrow"><button class="ddi" id="b-tour">快速上手</button></div>
+        <button class="ddi" id="b-paste">貼上 JSON 匯入…</button>
       </div>
     </div>
-    <input type="text" id="m-name" class="docname" placeholder="未命名圖面（點這裡輸入設備名稱）" aria-label="設備名稱">
-    <input type="file" id="fileopen" accept=".json,application/json" style="display:none">
+    <div class="menu m170" data-menu="edit"><button class="tbtn" aria-haspopup="true" aria-expanded="false">編輯</button><div class="dd" role="menu"></div></div>
+    <div class="menu m170" data-menu="view"><button class="tbtn" aria-haspopup="true" aria-expanded="false">檢視</button><div class="dd" role="menu"></div></div>
+    <div class="menu m170" data-menu="help"><button class="tbtn" aria-haspopup="true" aria-expanded="false">說明</button>
+      <div class="dd" role="menu"><button class="ddi" id="b-tour">基本操作</button><button class="ddi" id="b-help138">快捷鍵<kbd>?</kbd></button></div></div>
   </div>
+  <input type="text" id="m-name" class="docname" placeholder="未命名圖面" title="設備名稱（會印在圖框上）" aria-label="設備名稱">
+  <input type="file" id="fileopen" accept=".json,application/json" style="display:none">
   <div class="tabs" role="tablist">
-    <button class="tab on" data-tab="draw" data-s="繪圖">繪圖</button>
-    <button class="tab" data-tab="bom" data-s="BOM">明細表 BOM</button>
-    <button class="tab" data-tab="air" data-s="耗氣">耗氣量</button>
-    <button class="tab" data-tab="io" data-s="I/O" title="電控 I/O 點位表、斷電斷氣狀態">I/O・安全</button>
+    <button class="tab on" data-tab="draw" data-s="迴路圖">迴路圖</button>
+    <button class="tab" data-tab="bom" data-s="明細表">明細表</button>
+    <button class="tab" data-tab="air" data-s="耗氣量">耗氣量與出力</button>
+    <button class="tab" data-tab="io" data-s="I/O" title="電控 I/O 點位表、斷電斷氣狀態">I/O 與安全</button>
   </div>
   <div class="tb-r">
     <button class="tbtn ic" id="b-tgl-l" title="顯示／隱藏左側元件庫（Ctrl+[）" aria-label="切換左側面板"><i class="i-pl"></i></button>
     <button class="tbtn ic" id="b-tgl-r" title="顯示／隱藏右側屬性（Ctrl+]）" aria-label="切換右側面板"><i class="i-pr"></i></button>
-    <button class="tbtn" id="b-help138" title="操作說明與快捷鍵（?）">說明</button>
   </div>
 </div>
 
@@ -60,11 +60,11 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
       <button class="ltab" data-l="lib" role="tab">模組庫<span class="cnt" id="lib-cnt"></span></button>
     </div>
     <div class="lpane" id="lp-parts">
-      <input type="search" id="pal-q" placeholder="搜尋元件：名稱、分類、說明" autocomplete="off">
+      <input type="search" id="pal-q" placeholder="搜尋元件" autocomplete="off">
       <div id="palette"></div>
     </div>
     <div class="lpane" id="lp-lib" hidden>
-      <input type="search" id="lib-q" placeholder="搜尋模組：動作、需求、編號（例：真空、斷電、H02）" autocomplete="off">
+      <input type="search" id="lib-q" placeholder="搜尋模組，例：夾爪、斷電、H02" autocomplete="off">
       <div class="chips" id="lib-cats"></div>
       <div class="liblist" id="lib-list"></div>
     </div>
@@ -72,7 +72,10 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
 
   <div class="main">
     <div class="toolbar">
+      <button class="btn on" id="b-sel170" title="選取（V）：點選、框選、拖曳元件">選取</button>
+      <button class="btn" id="b-pan170" title="移動畫面（H）：左鍵拖曳平移。其他工具中按住右鍵、中鍵或空白鍵拖曳也可以">平移</button>
       <button class="btn" id="b-wire">連線</button>
+      <label class="dia170" title="新管線的管徑；選取管線時，改的是選取的管線">管徑<select id="b-dia170"></select></label>
       <button class="btn" id="b-group">群組框</button>
       <button class="btn" id="b-rot">旋轉</button>
       <button class="btn" id="b-mir">鏡射</button>
@@ -85,9 +88,9 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
     </div>
     <div class="canvasbox">
       <svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div class="hint" id="hint"></div>
     </div>
   </div>
+  <div class="statusbar" id="status170"><div class="hint" id="hint"></div><span id="st-xy170"></span></div>
 
   <aside class="side insp" id="side-r" aria-label="屬性">
     <div id="insp-head" class="ihead"><b id="insp-title">圖面</b><button class="x" id="insp-close" title="關閉" aria-label="關閉">×</button></div>
@@ -97,25 +100,8 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
         <div><label class="f">版本</label><input type="text" id="m-ver" placeholder="可空白"></div>
         <div><label class="f">日期</label><input type="date" id="m-date"></div>
       </div>
-      <div class="note">版本和日期空白時，輸出的圖框只印設備名稱。</div>
-      <h3>怎麼開始</h3>
-      <ol class="howto">
-        <li>左側「模組庫」挑一個接近的迴路，按「插入」或直接拖到畫布。</li>
-        <li>或從「元件」拖元件進來；滑到接點出現綠圈，按住拖到另一個接點就是一條管。</li>
-        <li>點選元件，在這裡改標籤、品牌、型號。</li>
-        <li>按「迴路檢查」找錯，按「動作模擬」看氣路。</li>
-      </ol>
-      <h3>常用操作</h3>
-      <table class="keys">
-        <tr><td>縮放</td><td>滾輪（觸控板：兩指捏合）</td></tr>
-        <tr><td>平移</td><td>按住中鍵或空白鍵拖曳</td></tr>
-        <tr><td>框選</td><td>在空白處拖曳</td></tr>
-        <tr><td>移動元件</td><td>拖曳元件</td></tr>
-        <tr><td>複製一份</td><td>Ctrl+D</td></tr>
-        <tr><td>旋轉／鏡射</td><td>R ／ M</td></tr>
-        <tr><td>連線模式</td><td>W</td></tr>
-        <tr><td>更多</td><td>右鍵選單、按 ?</td></tr>
-      </table>
+      <h3>圖面內容</h3>
+      <table class="stat170" id="stat170"></table>
     </div>
     <div id="props"></div>
     <div id="insp-mod" hidden></div>
@@ -123,15 +109,15 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
 </div>
 
 <div class="wrap" id="pg-bom" style="display:none"><div class="main" style="width:100%">
-  <div class="card"><h3>元件明細（在此輸入品牌 / 型號，會同步顯示到圖面）</h3>
+  <div class="card"><h3>元件明細</h3>
   <div id="bomwrap"></div>
   <div class="btnrow" style="margin-top:8px"><button class="btn pri" id="b-csv">匯出 BOM CSV</button></div></div>
-  <div class="card"><h3>彙總（依型號加總數量）</h3><div id="bomagg"></div>
+  <div class="card"><h3>型號彙總</h3><div id="bomagg"></div>
   <div class="btnrow" style="margin-top:8px"><button class="btn pri" id="b-csv-agg">匯出彙總 CSV</button></div></div>
 </div></div>
 
 <div class="wrap" id="pg-air" style="display:none"><div class="main" style="width:100%">
-  <div class="card"><h3>耗氣量估算（自圖面帶入氣缸／夾爪，參數可修改）</h3>
+  <div class="card"><h3>耗氣量估算</h3>
   <div class="row2" style="max-width:420px"><div><label class="f">工作壓力（bar 錶壓）</label><input type="number" id="air-p" value="5" step="0.5"></div><div></div></div>
   <div id="airwrap" style="margin-top:8px"></div>
   <div id="airsum" style="margin-top:10px"></div></div>
@@ -158,32 +144,36 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
   <div class="btnrow" style="margin-top:8px"><button class="btn pri" id="mo-copy">複製</button><button class="btn" id="mo-import" style="display:none">匯入</button><button class="btn" id="mo-close">關閉</button></div>
 </div></div>
 
-<script src="js/01-base-dialog.js?v=1.6.7"></script>
-<script src="js/02-core.js?v=1.6.7"></script>
-<script src="js/03-sim-engine.js?v=1.6.7"></script>
-<script src="js/04-basic-modules.js?v=1.6.7"></script>
-<script src="js/05-v129-wiring.js?v=1.6.7"></script>
-<script src="js/06-v130-toolbar.js?v=1.6.7"></script>
-<script src="js/07-v131-island.js?v=1.6.7"></script>
-<script src="js/08-v132-island-wire.js?v=1.6.7"></script>
-<script src="js/09-v133-text.js?v=1.6.7"></script>
-<script src="js/10-v134-check.js?v=1.6.7"></script>
-<script src="js/11-v135-bom.js?v=1.6.7"></script>
-<script src="js/12-v136-bom-ui.js?v=1.6.7"></script>
-<script src="js/13-v137-template.js?v=1.6.7"></script>
-<script src="data/modlib.js?v=1.6.7"></script>
-<script src="js/15-v138-layout.js?v=1.6.7"></script>
-<script src="js/16-v138-modlib-ui.js?v=1.6.7"></script>
-<script src="js/17-v138-bom-exclude.js?v=1.6.7"></script>
-<script src="js/18-v150-print.js?v=1.6.7"></script>
-<script src="js/19-v150-memo.js?v=1.6.7"></script>
-<script src="js/20-v150-group.js?v=1.6.7"></script>
-<script src="js/21-v160-fixes.js?v=1.6.7"></script>
-<script src="js/22-v161-jis.js?v=1.6.7"></script>
-<script src="js/23-v161-manifold.js?v=1.6.7"></script>
-<script src="js/24-v162-dispense.js?v=1.6.7"></script>
-<script src="js/25-v162-smc-festo.js?v=1.6.7"></script>
-<script src="js/26-v162-cyl-model.js?v=1.6.7"></script>
-<script src="js/27-v164-backend-data.js?v=1.6.7"></script>
+<script src="js/01-base-dialog.js?v=1.7.0"></script>
+<script src="js/02-core.js?v=1.7.0"></script>
+<script src="js/03-sim-engine.js?v=1.7.0"></script>
+<script src="js/04-basic-modules.js?v=1.7.0"></script>
+<script src="js/05-v129-wiring.js?v=1.7.0"></script>
+<script src="js/06-v130-toolbar.js?v=1.7.0"></script>
+<script src="js/07-v131-island.js?v=1.7.0"></script>
+<script src="js/08-v132-island-wire.js?v=1.7.0"></script>
+<script src="js/09-v133-text.js?v=1.7.0"></script>
+<script src="js/10-v134-check.js?v=1.7.0"></script>
+<script src="js/11-v135-bom.js?v=1.7.0"></script>
+<script src="js/12-v136-bom-ui.js?v=1.7.0"></script>
+<script src="js/13-v137-template.js?v=1.7.0"></script>
+<script src="data/modlib.js?v=1.7.0"></script>
+<script src="js/15-v138-layout.js?v=1.7.0"></script>
+<script src="js/16-v138-modlib-ui.js?v=1.7.0"></script>
+<script src="js/17-v138-bom-exclude.js?v=1.7.0"></script>
+<script src="js/18-v150-print.js?v=1.7.0"></script>
+<script src="js/19-v150-memo.js?v=1.7.0"></script>
+<script src="js/20-v150-group.js?v=1.7.0"></script>
+<script src="js/21-v160-fixes.js?v=1.7.0"></script>
+<script src="js/22-v161-jis.js?v=1.7.0"></script>
+<script src="js/23-v161-manifold.js?v=1.7.0"></script>
+<script src="js/24-v162-dispense.js?v=1.7.0"></script>
+<script src="js/25-v162-smc-festo.js?v=1.7.0"></script>
+<script src="js/26-v162-cyl-model.js?v=1.7.0"></script>
+<script src="js/27-v164-backend-data.js?v=1.7.0"></script>
+<script src="js/28-v170-view.js?v=1.7.0"></script>
+<script src="js/29-v170-ui.js?v=1.7.0"></script>
+<script src="js/30-v170-ops.js?v=1.7.0"></script>
+<link rel="stylesheet" href="css/ui.css?v=1.7.0">
 </body>
 </html>
