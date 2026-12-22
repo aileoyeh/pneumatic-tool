@@ -90,7 +90,7 @@
   var last = null, timer = 0;
   function edge() {
     timer = 0;
-    var active = (drag && /^(comp|multi|dockmove|wireDrag|wend|grp|bus)$/.test(drag.kind) && (drag.mv || drag.kind === "wireDrag"));
+    var active = (drag && /^(comp|multi|dockmove|wireDrag|wend|grp|bus)$/.test(drag.kind) && (drag.mv || drag.kind === "wireDrag") && !drag.placing);
     if (!active || !last) return;
     var r = cv.getBoundingClientRect(), m = 28;
     var f = function (v, a, b) { return v < a + m ? -Math.min(1, (a + m - v) / m) : (v > b - m ? Math.min(1, (v - b + m) / m) : 0); };

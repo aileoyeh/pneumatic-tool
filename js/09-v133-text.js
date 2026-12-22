@@ -12,7 +12,7 @@ function upr(){var cvE=document.getElementById("cv");if(!cvE||!cvE.getScreenCTM)
    var F=new DOMMatrix().translate(q.x,q.y).multiply(Lf).translate(-q.x,-q.y);var N=F.multiply(O);
    t.setAttribute("transform","matrix("+[N.a,N.b,N.c,N.d,N.e,N.f].map(function(v){return Math.round(v*1e4)/1e4}).join(",")+")");t.setAttribute("data-upr133","1")}catch(e){}})})}
 window.__upr133=upr;
-var pend=false;function sch(){if(pend)return;pend=true;Promise.resolve().then(function(){pend=false;upr()})}
+var pend=false;function sch(ms){if(pend||window.__fast170||(ms&&ms.every(function(m){return m.target.id==="ov170"})))return;pend=true;Promise.resolve().then(function(){pend=false;upr()})}
 try{new MutationObserver(sch).observe(document.getElementById("cv"),{childList:true,subtree:true})}catch(e){}
 var _r=window.render;window.render=function(){var r=_r.apply(this,arguments);try{upr()}catch(e){}return r};
 /* 2. thumbnail of a saved module */

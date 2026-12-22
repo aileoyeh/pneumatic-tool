@@ -231,7 +231,7 @@
       var g0 = cv.querySelector('[data-comp="' + c.id + '"]'); if (!g0 || !g0.parentNode) return;
       var s = sizeOf(c), r = c.rot === 90 || c.rot === 270, w = r ? s.h : s.w, h = r ? s.w : s.h, cx = c.x + s.w / 2, cy = c.y + s.h / 2;
       var g = document.createElementNS(NS, "g"); g.setAttribute("class", "nb150"); g.setAttribute("pointer-events", "none");
-      g.setAttribute("transform", "translate(" + (cx - w / 2 - 6) + "," + (cy - h / 2 - 6) + ")");
+      g.setAttribute("data-nbof", c.id); g.setAttribute("transform", "translate(" + (cx - w / 2 - 6) + "," + (cy - h / 2 - 6) + ")");
       g.innerHTML = '<circle r="7" fill="#111"/><path d="M1.8-2.4v4.1a1.8 1.8 0 0 1-3.6 0v-4.6a1.1 1.1 0 0 1 2.2 0v4.1" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>';
       var tt = document.createElementNS(NS, "title"); tt.textContent = "有規格紀錄：" + (c.props.memo ? c.props.memo.slice(0, 60) : "") + ((c.props.att || []).length ? "（附件 " + c.props.att.length + "）" : ""); g.appendChild(tt);
       g0.parentNode.appendChild(g);
