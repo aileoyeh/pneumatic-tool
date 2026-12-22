@@ -7,7 +7,7 @@
 
   /* ---------- CSS（最後載入，蓋過舊版樣式） ---------- */
   var css = [
-    ":root{--tb:48px;--lw:276px;--rw:300px;--acc:#2783DE;--accs:#E8F2FC;--bd:#E3E7EC;--mut:#6B7280}",
+    ":root{--tb:48px;--lw:276px;--rw:300px;--acc:#1D66AD;--accs:#E8F2FC;--bd:#E3E7EC;--mut:#6B7280}",
     "html,body{height:100%}body.tab-draw{overflow:hidden}",
     /* 頂列 */
     ".topbar{height:var(--tb);padding:0 10px 0 14px;display:flex;align-items:center;gap:12px;flex-wrap:nowrap;position:relative;z-index:60}",
@@ -205,7 +205,7 @@
     var t = "圖面";
     if (m === "mod") t = $("insp-mod").getAttribute("data-title") || "模組";
     else if (m === "sel") { var h = $("props").querySelector("h4"); t = h ? h.textContent.replace(/^已選：/, "") : "屬性"; }
-    else if (m === "multi") t = "已選 " + ((selMulti.comps || []).length + (selMulti.wires || []).length) + " 項（右鍵批次修改）";
+    else if (m === "multi") t = "已選 " + ((selMulti.comps || []).length + (selMulti.wires || []).length) + " 項";
     $("insp-title").textContent = t;
     if (m !== mode && m === "sel" && narrowR() === false && document.body.classList.contains("nor")) { /* 收起時不強制打開 */ }
     mode = m;
@@ -260,14 +260,11 @@
 
   /* ---------- 起手卡片（空白畫布） ---------- */
   var sc = document.createElement("div"); sc.id = "start138";
-  sc.innerHTML = '<div class="card" role="region" aria-label="開始">' +
-    "<h2>從哪裡開始？</h2><p>選一個方式。之後都可以再改，按上一步（Ctrl+Z）就能復原。</p>" +
-    '<div class="opts">' +
-    '<button class="opt pri" data-go="lib"><b>從模組庫挑迴路</b><span>116 個常用迴路：水平缸、升降、夾爪、真空、氣源…依需求挑選，可以直接模擬。</span></button>' +
-    '<button class="opt" data-go="mach"><b>從整機範本開始</b><span>取放機、壓合機等 10 種整機，再刪改成你的設備。</span></button>' +
-    '<button class="opt" data-go="parts"><b>自己從元件畫</b><span>從左側拖元件進來，滑到接點出現綠圈就能拉管。</span></button>' +
-    '<button class="opt" data-go="open"><b>開啟舊檔 .json</b><span>也可以直接把 .json 檔拖到這個視窗。</span></button>' +
-    "</div></div>";
+  sc.innerHTML = '<div class="start170" role="region" aria-label="開始">' +
+    '<button data-go="lib"><b>從模組庫插入迴路</b><span>116 個常用迴路</span></button>' +
+    '<button data-go="mach"><b>從整機範本開始</b><span>取放、壓合等 10 種</span></button>' +
+    '<button data-go="parts"><b>從元件開始畫</b><span>左側點選或拖曳到圖上</span></button>' +
+    '<button data-go="open"><b>開啟檔案</b><span>.json，也可直接拖進視窗</span></button></div>';
   document.querySelector("#pg-draw .canvasbox").appendChild(sc);
   var startHidden = false;
   sc.addEventListener("click", function (e) {
@@ -286,6 +283,8 @@
 
   /* ---------- 工具列圖示 ---------- */
   var IC = {
+    "b-sel170": '<path d="M6 3l12 9-5.5 1L15.5 19l-2.6 1.2L10 14l-4 4z"/>',
+    "b-pan170": '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
     "b-wire": '<circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><path d="M6 12h4v-6h4v12h4"/>',
     "b-group": '<rect x="3" y="5" width="18" height="14" rx="1" stroke-dasharray="3 2"/>',
     "b-rot": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
@@ -312,7 +311,7 @@
       if (id === "b-zo" || id === "b-zi") { [].slice.call(b.childNodes).forEach(function (n) { if (n.nodeType === 3) n.textContent = ""; }); b.setAttribute("aria-label", id === "b-zo" ? "縮小" : "放大"); }
       [].slice.call(b.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) { var sp = document.createElement("span"); sp.className = "lb138"; sp.textContent = n.textContent.trim(); b.replaceChild(sp, n); if (!b.getAttribute("aria-label")) b.setAttribute("aria-label", sp.textContent); } });
     });
-    var tips = { "b-zo": "縮小（滾輪往下）", "b-zi": "放大（滾輪往上）", "b-fit": "整張圖放進畫面（F）", "b-undo": "上一步（Ctrl+Z）", "b-redo": "下一步（Ctrl+Y）", "b-del": "刪除選取（Delete）", "b-rot": "旋轉 90°（R）", "b-mir": "鏡射（M）", "b-wire": "連線模式（W）：連續點兩個接點拉管；不開也能直接從接點拖出管線" };
+    var tips = { "b-zo": "縮小（滾輪往下）", "b-zi": "放大（滾輪往上）", "b-fit": "整張圖放進畫面（F）", "b-undo": "上一步（Ctrl+Z）", "b-redo": "下一步（Ctrl+Y）", "b-del": "刪除選取（Delete）", "b-rot": "旋轉 90°（R）", "b-mir": "鏡射（M）", "b-wire": "連線（W）：連續拉線。選取工具下也能直接從接點拖出管線" };
     Object.keys(tips).forEach(function (id) { var b = $(id); if (b) b.title = tips[id]; });
   }
   icons(); setTimeout(icons, 300);
@@ -323,7 +322,7 @@
     ["b-zo", "zl", "b-zi", "b-fit"].forEach(function (id) { var e = $(id); if (e) z.appendChild(e); });
     if (g && g.classList && g.classList.contains("grp130") && !g.children.length) g.remove();
     [].forEach.call(document.querySelectorAll("#pg-draw .toolbar > .sp"), function (e) { if (!e.nextElementSibling) e.remove(); });
-    box.appendChild(z);
+    (document.getElementById("status170") || box).appendChild(z);
     $("zl").title = "點一下回到 100%"; $("zl").style.cursor = "pointer";
     $("zl").addEventListener("click", function () { var r = cv.getBoundingClientRect(), cx = view.x + r.width / 2 / view.z, cy = view.y + r.height / 2 / view.z; view.z = 1; view.x = cx - r.width / 2; view.y = cy - r.height / 2; applyView(); render(); });
   })();
@@ -363,7 +362,7 @@
   function dup() { var keep = null; try { keep = clipboard; } catch (er) {} try { copySel(); pasteClip(); } catch (er) {} try { clipboard = keep; } catch (er) {} }
   $("cv").addEventListener("contextmenu", function (ev) {
     if (simOn()) return;
-    if (!ev.isTrusted) return; /* v1.6：雙擊（程式模擬的右鍵事件）交給資料視窗，不開右鍵選單 */
+    if (!ev.isTrusted && !window.__ctxReplay170) return; /* v1.6：雙擊（程式模擬的右鍵事件）交給資料視窗，不開右鍵選單 */
     if (window.selMulti && ((selMulti.comps || []).length || (selMulti.wires || []).length)) return;
     var g = ev.target.closest && ev.target.closest("[data-comp]"); if (!g) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
