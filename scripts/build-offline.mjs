@@ -8,6 +8,7 @@ const ver = (rd("js/01-base-dialog.js").match(/APP_VER\s*=\s*"([^"]+)"/) || [])[
 const out = process.argv[2] || path.join(root, "dist", `氣壓迴路圖工具_v${ver}_離線版.html`);
 const safe = (s) => s.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 let html = rd("index.html");
+html = html.replace(/<link rel="preload"[^>]*>\n?/g, "");   // 單檔版不需要預先載入
 html = html.replace(/<link rel="stylesheet" href="([^"?]+)(\?[^"]*)?">/g, (m, f) => `<style>\n${rd(f)}\n</style>`);
 const data = { manifest: JSON.parse(rd("data/manifest.json")), symbols: JSON.parse(rd("data/symbols.json")), cylinders: JSON.parse(rd("data/cylinders.json")) };
 let first = true;

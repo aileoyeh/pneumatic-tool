@@ -7,9 +7,10 @@
   var ID = /^[A-Za-z]{1,3}\d{1,3}[A-Za-z0-9_-]{0,8}$/;
   window.__data164 = { src: "builtin" };
   function badge(txt, tip) {
-    var v = document.getElementById("app-ver"); if (!v) return;
+    /* 放在狀態列：資料晚一點才讀到，不能把上方選單往右推 */
+    var v = document.getElementById("st-xy170"); if (!v) return;
     var b = document.getElementById("data-src");
-    if (!b) { b = document.createElement("span"); b.id = "data-src"; b.style.cssText = "margin-left:6px;font-size:10px;font-weight:400;color:#6B7280;white-space:nowrap"; v.parentNode.insertBefore(b, v.nextSibling); }
+    if (!b) { b = document.createElement("span"); b.id = "data-src"; v.parentNode.insertBefore(b, v); }
     b.textContent = txt; b.title = tip || "";
   }
   function clean(v) {                         /* 遞迴檢查字串 */
