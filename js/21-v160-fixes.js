@@ -587,6 +587,8 @@
   /* =====================================================================
      10. 氣缸出力與負載率（耗氣量分頁）
      ===================================================================== */
+  /* 建議負載率上限 %：只在這裡改（出力表、選型助手、迴路檢查共用） */
+  window.__loadLim = function (mt) { return !mt || mt === "h" ? 80 : 60; };
   var CYL = /^(cyl_|rodless$|gripper|rotary$|bellows$)/;
   function forceTable() {
     var box = $("force160"); if (!box) return;
@@ -602,7 +604,7 @@
       if (window.__sim.ACTS[c.type] === 1 || window.__sim.ACTS[c.type] === 3) Fr = 0;
       var ld = c.props.load || {}, kg = parseFloat(ld.kg) || 0, mt = ld.mt || "h";
       var F = mt === "vd" ? Fr : Fp, need = mt === "h" ? kg * 9.81 * 0.3 : kg * 9.81;
-      var lim = mt === "h" ? 70 : 50, pct = F > 0 && kg > 0 ? need / F * 100 : null;
+      var lim = window.__loadLim(mt), pct = F > 0 && kg > 0 ? need / F * 100 : null;
       var ok = pct == null ? "" : (pct <= lim ? '<span class="ok160">OK</span>' : '<span class="ng160">過高，建議加大缸徑</span>');
       h += '<tr data-f="' + c.id + '"><td>' + (c.no || "—") + "</td><td>" + esc((c.props.tag ? c.props.tag + " " : "") + (SYM[c.type] || {}).nm) + (c.props.model ? "<br><small>" + esc(c.props.model) + "</small>" : "") + "</td><td>" + D + (cc.twin ? "×2" : "") + (cc.thru ? "（雙出桿）" : "") + "</td><td>" + d + "</td><td>" + Fp.toFixed(0) + "</td><td>" + (Fr ? Fr.toFixed(0) : "—") + '</td><td><input type="number" min="0" step="0.1" data-k="kg" value="' + (kg || "") + '" placeholder="0" style="width:70px"></td><td><select data-k="mt">' + MT.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === mt ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") + "</select></td><td>" + (pct == null ? "—" : pct.toFixed(0) + "%") + "</td><td>" + ok + "</td></tr>";
     });

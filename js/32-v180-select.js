@@ -36,7 +36,7 @@
     /* 缸徑：填了負載才算 */
     var ld = c.props.load || {}, kg = parseFloat(ld.kg) || 0, mt = ld.mt || "h", cyl = /^(cyl_|rodless$)/.test(c.type);
     if (kg && cyl) {
-      var need2 = kg * 9.81 * (mt === "h" ? .3 : 1), lim = r.v > 500 ? .4 : mt === "h" ? .7 : .5, E = .5 * kg * Math.pow(1.4 * r.v / 1000, 2), n = k.twin ? 2 : 1;
+      var need2 = kg * 9.81 * (mt === "h" ? .3 : 1), lim = r.v > 500 ? .4 : window.__loadLim(mt) / 100, E = .5 * kg * Math.pow(1.4 * r.v / 1000, 2), n = k.twin ? 2 : 1;
       r.E = E; r.lim = lim;
       BORE.some(function (b) {
         var A = n * Math.PI / 4 * (mt === "vd" ? b[0] * b[0] - b[1] * b[1] : b[0] * b[0]);

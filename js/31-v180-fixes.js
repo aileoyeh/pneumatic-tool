@@ -95,7 +95,7 @@
     state.comps.forEach(function (c) {
       var ld = c.props.load, kg = ld && parseFloat(ld.kg), cc = c.props.calc; if (!kg || !cc || !/^(cyl_|rodless$)/.test(c.type)) return;
       var v = /^v/.test(ld.mt || "h"), F = window.__sel180 ? window.__sel180.force(c, bar) : null; if (!F) return;
-      var f = ld.mt === "vd" ? F.pull : F.push, r = f > 0 ? kg * 9.81 * (v ? 1 : 0.3) / f * 100 : 999, lim = v ? 50 : 70;
+      var f = ld.mt === "vd" ? F.pull : F.push, r = f > 0 ? kg * 9.81 * (v ? 1 : 0.3) / f * 100 : 999, lim = window.__loadLim(ld.mt);
       if (r > 100) add(0, [c.id], nm(c) + "：負載 " + kg + " kg 超過出力，推不動（負載率 " + r.toFixed(0) + "%）");
       else if (r > lim) add(1, [c.id], nm(c) + "：負載率 " + r.toFixed(0) + "%，超過建議的 " + lim + "%，請加大缸徑");
       if (v) {

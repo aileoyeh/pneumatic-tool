@@ -119,7 +119,11 @@
   var _add = window.addComp;
   window.addComp = function (type, x, y) {
     var r = _add.apply(this, arguments);
-    if (type === "island" && r && !window.__mfQuiet) {
+    if (type === "island" && r && !window.__mfQuiet) ask(r);
+    return r;
+  };
+  window.__mfAsk = ask;
+  function ask(r) {
       var at = { x: r.x, y: r.y };
       setTimeout(function () {
         dialog(function (o) {
@@ -130,9 +134,7 @@
           if (x === "no") { var i = state.comps.indexOf(r); if (i >= 0) { state.comps.splice(i, 1); sel = null; renumber(); render(); try { autosave(); } catch (e) {} } }
         });
       }, 0);
-    }
-    return r;
-  };
+  }
 
   var st = document.createElement("style");
   st.textContent = ".mf161 .dlgbox{width:min(460px,92vw)}.mf161 h3{margin:0 0 12px;font-size:16px}.mf161 .mfg{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.mf161 .mfg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#455A64}.mf161 .mfg label.w{grid-column:1/-1}.mf161 .mfg input,.mf161 .mfg select{font-size:14px;padding:6px 8px;border:1px solid #CFD8DC;border-radius:6px}.mf161 .mfn{margin:12px 0;font-size:12px;color:#78909C;line-height:1.6}.mf161 .btns{display:flex;gap:8px;align-items:center}";

@@ -241,7 +241,7 @@ function stopSim(){if(!SIM.on)return;SIM.on=false;SIM.seq=null;Object.keys(SIM.p
 var bs=document.createElement("button");bs.className="btn";bs.id="b-sim";bs.title="設計完成後模擬動作（F8）";bs.textContent="動作模擬";bs.style.fontWeight="700";bs.style.color="#C62828";var rb=$("b-redo");if(rb&&rb.parentNode)rb.parentNode.insertBefore(bs,rb.nextSibling);
 bs.addEventListener("click",function(){SIM.on?stopSim():startSim()});
 $("sim-exit").addEventListener("click",stopSim);$("sim-run").addEventListener("click",function(){runSeq("once")});$("sim-loop").addEventListener("click",function(){runSeq("loop")});$("sim-step").addEventListener("click",stepBtn);$("sim-stop").addEventListener("click",stopSeq);$("sim-reset").addEventListener("click",resetSim);
-$("sim-spd").addEventListener("change",function(){SIM.speed=parseFloat(this.value)||1});
+$("sim-spd").addEventListener("change",function(){SIM.speed=parseFloat(this.value)||1;this.blur()});
 $("sim-seq").addEventListener("change",function(){state.meta.simSeq=this.value;autosave()});
 /* ---------- 模擬中鎖定編輯 ---------- */
 cv.addEventListener("pointerdown",function(ev){if(!SIM.on||ev.button===2)return;var t=ev.target;if(!t.closest)return;var g=t.closest("[data-comp]");if(g||t.closest("[data-wire],[data-port],[data-lbl],[data-bus],[data-grp],[data-islres],[data-wv]")){ev.stopImmediatePropagation();ev.preventDefault();if(g)clickComp(g,ev)}},true);
@@ -286,7 +286,7 @@ cv.addEventListener("mousemove",function(ev){if(!SIM.on){tip.style.display="none
  else if(w){var wi=w.getAttribute("data-wire"),wo=null;state.wires.forEach(function(x){if(x.id===wi)wo=x});if(wo&&SIM.net){var s=pst(SIM.net,wo.from);h='管線狀態：<b>'+(PSTW[s]||"封閉／無氣")+'</b>';var ph=window.__phys180;if(ph&&ph.on&&ph.barAt(wo.from)!=null)h+='　'+ph.barAt(wo.from).toFixed(1)+' bar'}}
  if(h){tip.innerHTML=h;tip.style.display="block";tip.style.left=(ev.clientX+14)+"px";tip.style.top=(ev.clientY+14)+"px"}else tip.style.display="none"});
 cv.addEventListener("mouseleave",function(){tip.style.display="none"});
-document.addEventListener("keydown",function(ev){if(!SIM.on)return;var tg=(ev.target&&ev.target.tagName)||"";if(/INPUT|TEXTAREA|SELECT/.test(tg))return;var k=ev.key,done=true;
+document.addEventListener("keydown",function(ev){if(!SIM.on)return;/* v1.9.1：有視窗開著時，按鍵不傳給模擬；Esc 先關視窗 */var ov=document.querySelector(".dlg138,#keys134,#tourov");if(ov){if(ev.key==="Escape"&&ov.classList.contains("big160")){ov.remove();ev.preventDefault();ev.stopPropagation()}return}var tg=(ev.target&&ev.target.tagName)||"";if(/INPUT|TEXTAREA|SELECT/.test(tg))return;var k=ev.key,done=true;
  if(k===" "){runOrStop()}else if(/^[1-9]$/.test(k)){var c=ctrlList()[parseInt(k)-1];if(c)operate(c,keyFx(c));else done=false}else if(k==="r"||k==="R"){resetSim()}else if(k==="Escape"){stopSim()}else done=false;
  if(done){ev.preventDefault();ev.stopPropagation()}},true);
 window.__ui126={showTour:showTour,syncUi:syncUi,log:function(){return UI.log}};

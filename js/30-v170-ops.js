@@ -26,7 +26,7 @@
   }
   function spawn(w) {
     var s = sizeOf({ type: P.type, props: { stations: 4 }, rot: 0, mir: 0 });
-    var c = addComp(P.type, w.x - s.w / 2, w.y - s.h / 2); s = sizeOf(c);
+    window.__mfQuiet = 1; var c; try { c = addComp(P.type, w.x - s.w / 2, w.y - s.h / 2); } finally { window.__mfQuiet = 0; }   /* 連座：放下後才問連數 */ s = sizeOf(c);
     P.id = c.id; if (P.rot) c.rot = P.rot; if (P.mir) c.mir = P.mir;
     drag = { kind: "comp", id: c.id, dx: s.w / 2, dy: s.h / 2, ox: c.x, oy: c.y, mv: 1, placing: true };
   }
@@ -47,6 +47,7 @@
     drag = null; alignGuide = null; dockHint = null; end();
     if (c) sel = { t: "comp", id: c.id };
     render(); autosave();
+    if (c && type === "island" && window.__mfAsk) { window.__mfAsk(c); return; }
     if (again) start(type, "click");
   }
   window.__place170 = { start: start, cancel: cancel, active: function () { return !!P; } };

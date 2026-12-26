@@ -146,15 +146,19 @@
     });
     chart(); $("ph-n").textContent = "累計耗氣 " + PH.nl.toFixed(2) + " Nl。每段管以 " + (o180().lb / 2) + " m 計，沒標管徑的當 φ6。撞擊欄變紅表示超過氣缸緩衝能力。";
   }
+  /* 曲線名稱不重疊：由近到遠試固定幾個位置，一定會結束 */
+  function freeY(y, used) { for (var k = 0; k < 12; k++) { var c = [y + k * 6, y - k * 6]; for (var i = 0; i < 2; i++) if (c[i] >= 10 && c[i] <= 126 && !used.some(function (u) { return Math.abs(u - c[i]) < 11; })) return c[i]; } return y; }
+  PH.freeY = freeY;
   function chart() {
     var cv2 = $("ph-cv"); if (!cv2 || !PH.sel) return; var g = cv2.getContext("2d"), W = 380, Hh = 130, log = rec(PH.sel).log, t1 = PH.t, t0 = Math.max(0, t1 - 6), mx = Math.max(6, Math.ceil(supply() + 1)), X = function (t) { return 26 + (t - t0) / 6 * (W - 70); }, Y = function (v) { return Hh - 16 - v * (Hh - 26); };
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, Hh); g.font = "10px Arial, 'Noto Sans TC', sans-serif"; g.lineWidth = 1; g.strokeStyle = "#E3E7EB"; g.fillStyle = "#78909C"; g.textAlign = "right";
     for (var b = 0; b <= mx; b += 2) { g.beginPath(); g.moveTo(26, Y(b / mx)); g.lineTo(W - 44, Y(b / mx)); g.stroke(); g.fillText(b, 22, Y(b / mx) + 3); } g.textAlign = "left"; g.fillText("bar，最近 6 秒", 26, Hh - 3);
     var used = [];
-    [[3, "#FB8C00", "B 壓力", mx], [2, "#1E88E5", "A 壓力", mx], [1, "#37474F", "位置", 1]].forEach(function (s) { if (!log.length || log[log.length - 1][s[0]] == null) return; g.strokeStyle = s[1]; g.lineWidth = s[0] === 1 ? 2 : 1.5; g.setLineDash(s[0] === 1 ? [] : []); g.beginPath(); log.forEach(function (l, i) { var x = X(l[0]), y = Y(Math.max(0, l[s[0]]) / s[3]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); var y1 = Y(Math.max(0, log[log.length - 1][s[0]]) / s[3]) + 3; while (used.some(function (u) { return Math.abs(u - y1) < 11; })) y1 += y1 > 60 ? -11 : 11; used.push(y1); g.fillStyle = s[1]; g.fillText(s[2], W - 40, y1); });
+    [[3, "#FB8C00", "B 壓力", mx], [2, "#1E88E5", "A 壓力", mx], [1, "#37474F", "位置", 1]].forEach(function (s) { if (!log.length || log[log.length - 1][s[0]] == null) return; g.strokeStyle = s[1]; g.lineWidth = s[0] === 1 ? 2 : 1.5; g.setLineDash(s[0] === 1 ? [] : []); g.beginPath(); log.forEach(function (l, i) { var x = X(l[0]), y = Y(Math.max(0, l[s[0]]) / s[3]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); var y1 = Y(Math.max(0, log[log.length - 1][s[0]]) / s[3]) + 3; y1 = freeY(y1, used); used.push(y1); g.fillStyle = s[1]; g.fillText(s[2], W - 40, y1); });
   }
   box.addEventListener("change", function (e) {
     var t = e.target, v = parseFloat(t.value), p = t.getAttribute("data-p");
+    if (t.type === "radio" || t.type === "range") t.blur();   /* 放掉焦點，Esc、數字鍵才繼續有效 */
     if (t.name === "phm180") { PH.on = t.value === "1"; PH.reset(); panel(); return; }
     if (p && v > 0) { if (p === "bar") { $("air-p").value = v; calcAir(); } else o180()[p] = v; autosave(); }
   });
