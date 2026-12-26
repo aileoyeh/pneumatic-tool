@@ -21,7 +21,7 @@
       if (a[4]) w.color = a[4];
       return w;
     });
-    return { schemaVersion: 2, meta: { name: m.id + " " + m.name, dwg: m.id, ver: "", by: "", date: "" }, comps: comps, wires: wires, buses: [], groups: [], notes: [], docks: [], anns: [] };
+    return (window.__mig190 || function (x) { return x; })({ schemaVersion: 2, meta: { name: m.id + " " + m.name, dwg: m.id, ver: "", by: "", date: "" }, comps: comps, wires: wires, buses: [], groups: [], notes: [], docks: [], anns: [] });
   }
   var SUP = /^(s\d+\w*|t\d+|e\d+\w*)$/;   /* 模組圖裡的氣源列、主管 T 型接頭、端口 */
   function hasSupply(m) { return m.cat !== "S" && m.cat !== "M" && m.id !== "X03" && m.c.some(function (a) { return SUP.test(a[0]); }); }
@@ -144,7 +144,7 @@
   function match(m) {
     if (curCat && m.cat !== curCat) return false;
     if (!curQ) return true;
-    var t = txt(m); return curQ.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; });
+    return window.__hit180(txt(m), curQ);
   }
   /* v1.6.5：「怎麼選模組」對照表（需求 → 建議模組），來自模組庫對話整理 */
   function guide() {
@@ -166,10 +166,12 @@
   var io = null;
   function list() {
     var L = $("lib-list"), arr = LIB.mods.filter(match).sort(function (a, b) { return CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat); });
+    /* v1.9.0：沒有完全符合的，改用模糊搜尋（容許打錯字） */
+    var fz = false; if (!arr.length && curQ && window.__fz190) { arr = window.__fz190.mods(LIB.mods, curQ).filter(function (m) { return !curCat || m.cat === curCat; }); fz = arr.length > 0; }
     if (!arr.length) { L.innerHTML = '<div class="libempty">找不到符合的模組。試試別的詞，例如「夾爪」「斷電」「真空」。</div>'; return; }
-    var h = "", lastCat = null;
+    var h = fz ? '<div class="note" style="padding:6px 8px">沒有完全符合的，以下是相近的模組</div>' : "", lastCat = null;
     arr.forEach(function (m) {
-      if (!curCat && m.cat !== lastCat) { h += '<div class="libcat">' + esc(LIB.cats[m.cat]) + "</div>"; lastCat = m.cat; }
+      if (!curCat && !fz && m.cat !== lastCat) { h += '<div class="libcat">' + esc(LIB.cats[m.cat]) + "</div>"; lastCat = m.cat; }
       h += '<div class="libit' + (m.id === selId ? " on" : "") + '" draggable="true" tabindex="0" role="button" data-id="' + m.id + '" title="點一下看說明；雙擊或按「插入」放到圖面；也可以直接拖到畫布">' +
         '<div class="th" data-th="' + m.id + '"></div><div class="tx"><div class="nm"><b>' + m.id + "</b>" + esc(m.name) + '</div><div class="ds">' + esc(m.sel || m.use) + "</div></div>" +
         '<button class="ins" data-ins="' + m.id + '" title="插入到圖面" aria-label="插入 ' + esc(m.name) + '">插入</button></div>';

@@ -15,8 +15,8 @@ window.addEventListener("error",function(e){add("ERR "+(e.message||"")+" @"+(e.f
 window.addEventListener("unhandledrejection",function(e){add("REJ "+(e.reason&&(e.reason.stack||e.reason.message)||e.reason));});
 ["error","warn"].forEach(function(k){var o=console[k];console[k]=function(){try{add(k.toUpperCase()+" "+[].map.call(arguments,function(a){return a&&a.stack?a.stack:typeof a=="object"?JSON.stringify(a):String(a)}).join(" "));}catch(_){}return o.apply(console,arguments);};});
 document.addEventListener("DOMContentLoaded",function(){add("（載入完成）");});})();</script>
-<link rel="stylesheet" href="css/app.css?v=1.7.1">
-<link rel="preload" as="style" href="css/ui.css?v=1.7.1">
+<link rel="stylesheet" href="css/app.css?v=1.9.0">
+<link rel="preload" as="style" href="css/ui.css?v=1.9.0">
 </head>
 <body>
 <div class="topbar">
@@ -42,7 +42,7 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
     <div class="menu m170" data-menu="edit"><button class="tbtn" aria-haspopup="true" aria-expanded="false">編輯</button><div class="dd" role="menu"></div></div>
     <div class="menu m170" data-menu="view"><button class="tbtn" aria-haspopup="true" aria-expanded="false">檢視</button><div class="dd" role="menu"></div></div>
     <div class="menu m170" data-menu="help"><button class="tbtn" aria-haspopup="true" aria-expanded="false">說明</button>
-      <div class="dd" role="menu"><button class="ddi" id="b-tour">基本操作</button><button class="ddi" id="b-help138">快捷鍵<kbd>?</kbd></button></div></div>
+      <div class="dd" role="menu"><button class="ddi" id="b-guide180">帶我畫第一張圖</button><button class="ddi" id="b-video180">教學影片（YouTube）</button><button class="ddi" id="b-tour">基本操作</button><button class="ddi" id="b-help138">快捷鍵<kbd>?</kbd></button></div></div>
   </div>
   <input type="text" id="m-name" class="docname" placeholder="未命名圖面" title="設備名稱（會印在圖框上）" aria-label="設備名稱">
   <input type="file" id="fileopen" accept=".json,application/json" style="display:none">
@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
       <button class="ltab" data-l="lib" role="tab">模組庫<span class="cnt" id="lib-cnt"></span></button>
     </div>
     <div class="lpane" id="lp-parts">
-      <input type="search" id="pal-q" placeholder="搜尋元件" autocomplete="off">
+      <input type="search" id="pal-q" placeholder="搜尋元件，例：夾子、SY、單向閥" autocomplete="off">
       <div id="palette"></div>
     </div>
     <div class="lpane" id="lp-lib" hidden>
@@ -149,37 +149,46 @@ document.addEventListener("DOMContentLoaded",function(){add("（載入完成）"
   <div class="btnrow" style="margin-top:8px"><button class="btn pri" id="mo-copy">複製</button><button class="btn" id="mo-import" style="display:none">匯入</button><button class="btn" id="mo-close">關閉</button></div>
 </div></div>
 
-<script src="js/01-base-dialog.js?v=1.7.1"></script>
-<script src="js/02-core.js?v=1.7.1"></script>
-<script src="js/03-sim-engine.js?v=1.7.1"></script>
-<script src="js/04-basic-modules.js?v=1.7.1"></script>
-<script src="js/05-v129-wiring.js?v=1.7.1"></script>
-<script src="js/06-v130-toolbar.js?v=1.7.1"></script>
-<script src="js/07-v131-island.js?v=1.7.1"></script>
-<script src="js/08-v132-island-wire.js?v=1.7.1"></script>
-<script src="js/09-v133-text.js?v=1.7.1"></script>
-<script src="js/10-v134-check.js?v=1.7.1"></script>
-<script src="js/11-v135-bom.js?v=1.7.1"></script>
-<script src="js/12-v136-bom-ui.js?v=1.7.1"></script>
-<script src="js/13-v137-template.js?v=1.7.1"></script>
-<script src="data/modlib.js?v=1.7.1"></script>
-<script src="js/15-v138-layout.js?v=1.7.1"></script>
-<script src="js/16-v138-modlib-ui.js?v=1.7.1"></script>
-<script src="js/17-v138-bom-exclude.js?v=1.7.1"></script>
-<script src="js/18-v150-print.js?v=1.7.1"></script>
-<script src="js/19-v150-memo.js?v=1.7.1"></script>
-<script src="js/20-v150-group.js?v=1.7.1"></script>
-<script src="js/21-v160-fixes.js?v=1.7.1"></script>
-<script src="js/22-v161-jis.js?v=1.7.1"></script>
-<script src="js/23-v161-manifold.js?v=1.7.1"></script>
-<script src="js/24-v162-dispense.js?v=1.7.1"></script>
-<script src="js/25-v162-smc-festo.js?v=1.7.1"></script>
-<script src="js/26-v162-cyl-model.js?v=1.7.1"></script>
-<script src="js/27-v164-backend-data.js?v=1.7.1"></script>
-<script src="js/28-v170-view.js?v=1.7.1"></script>
-<script src="js/29-v170-ui.js?v=1.7.1"></script>
-<script src="js/30-v170-ops.js?v=1.7.1"></script>
-<link rel="stylesheet" href="css/ui.css?v=1.7.1">
+<script src="js/00-vendor-fuse.js?v=1.9.0"></script>
+<script src="js/01-base-dialog.js?v=1.9.0"></script>
+<script src="js/02-core.js?v=1.9.0"></script>
+<script src="js/03-sim-engine.js?v=1.9.0"></script>
+<script src="js/04-basic-modules.js?v=1.9.0"></script>
+<script src="js/05-v129-wiring.js?v=1.9.0"></script>
+<script src="js/06-v130-toolbar.js?v=1.9.0"></script>
+<script src="js/07-v131-island.js?v=1.9.0"></script>
+<script src="js/08-v132-island-wire.js?v=1.9.0"></script>
+<script src="js/09-v133-text.js?v=1.9.0"></script>
+<script src="js/10-v134-check.js?v=1.9.0"></script>
+<script src="js/11-v135-bom.js?v=1.9.0"></script>
+<script src="js/12-v136-bom-ui.js?v=1.9.0"></script>
+<script src="js/13-v137-template.js?v=1.9.0"></script>
+<script src="data/modlib.js?v=1.9.0"></script>
+<script src="js/15-v138-layout.js?v=1.9.0"></script>
+<script src="js/16-v138-modlib-ui.js?v=1.9.0"></script>
+<script src="js/17-v138-bom-exclude.js?v=1.9.0"></script>
+<script src="js/18-v150-print.js?v=1.9.0"></script>
+<script src="js/19-v150-memo.js?v=1.9.0"></script>
+<script src="js/20-v150-group.js?v=1.9.0"></script>
+<script src="js/21-v160-fixes.js?v=1.9.0"></script>
+<script src="js/22-v161-jis.js?v=1.9.0"></script>
+<script src="js/23-v161-manifold.js?v=1.9.0"></script>
+<script src="js/24-v162-dispense.js?v=1.9.0"></script>
+<script src="js/25-v162-smc-festo.js?v=1.9.0"></script>
+<script src="js/26-v162-cyl-model.js?v=1.9.0"></script>
+<script src="js/27-v164-backend-data.js?v=1.9.0"></script>
+<script src="js/28-v170-view.js?v=1.9.0"></script>
+<script src="js/29-v170-ui.js?v=1.9.0"></script>
+<script src="js/30-v170-ops.js?v=1.9.0"></script>
+<script src="js/31-v180-fixes.js?v=1.9.0"></script>
+<script src="js/32-v180-select.js?v=1.9.0"></script>
+<script src="js/33-v180-export.js?v=1.9.0"></script>
+<script src="js/34-v180-guide.js?v=1.9.0"></script>
+<script src="js/35-v180-physics.js?v=1.9.0"></script>
+<script src="js/36-v180-ladder.js?v=1.9.0"></script>
+<script src="js/37-v190-smc.js?v=1.9.0"></script>
+<script src="js/38-v190-palette.js?v=1.9.0"></script>
+<link rel="stylesheet" href="css/ui.css?v=1.9.0">
 <script>/* boot：ui.css 套用後才量畫布大小，擺好圖面再顯示 */
 (function(){try{if(state.comps.length)fitView();else{applyView();render()}}catch(e){console.warn(e)}
 requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.remove("boot")})})})();</script>

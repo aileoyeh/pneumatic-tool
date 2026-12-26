@@ -43,6 +43,7 @@
   function finish(e) {
     var c = findComp(P.id), type = P.type, free = drag && drag.free, again = e.shiftKey && P.mode === "click";
     if (c && !free) settleComp(c);
+    if (window.__autoTag180) window.__autoTag180(c);
     drag = null; alignGuide = null; dockHint = null; end();
     if (c) sel = { t: "comp", id: c.id };
     render(); autosave();

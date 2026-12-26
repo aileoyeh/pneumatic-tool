@@ -87,7 +87,8 @@
           ports: function () { return pp.map(function (q) { return { id: q.id, x: q.x, y: q.y }; }); } };
       }
       if (!e) return;
-      if (s.nm) e.nm = str(s.nm); if (s.cat) e.cat = str(s.cat); if (s.ds != null) e.ds = str(s.ds);
+      var o9 = (window.__old190 || {})[s.id] || [];   /* v1.9.0：Notion 還是舊的名稱、分類時用新版；改過才以 Notion 為準 */
+      if (s.nm && s.nm !== o9[0]) e.nm = str(s.nm); if (s.cat && s.cat !== o9[1]) e.cat = str(s.cat); if (s.ds != null) e.ds = str(s.ds);
       e.hidden = s.status === "隱藏";
       order.push({ k: s.id, o: +s.sort || 0 }); n++;
     });

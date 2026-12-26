@@ -20,7 +20,7 @@ var _pl=window.__plab131;window.__plab131=function(c,p){try{if(c&&c.type==="isla
 function connSet(){var s={};state.wires.forEach(function(w){s[w.from]=1;s[w.to]=1});(state.docks||[]).forEach(function(d){s[d.a]=1;s[d.b]=1});return s}
 function bbox(c){var sz=sizeOf(c);var r90=((c.rot||0)%180)!==0;var w=r90?sz.h:sz.w,h=r90?sz.w:sz.h;var cx=c.x+sz.w/2,cy=c.y+sz.h/2;return{c:c,x1:cx-w/2,y1:cy-h/2,x2:cx+w/2,y2:cy+h/2,a:w*h}}
 function check(){var out=[];function add(lv,ids,msg){out.push({lv:lv,ids:ids,msg:msg})}var cs=state.comps,cn=connSet();
- var hasAir=cs.some(function(c){return c.type==="air_source"});if(!hasAir&&cs.some(function(c){return isAct(c)||isV(c)}))add(0,[],"圖面沒有「氣源」元件，模擬時無法供氣");
+ var hasAir=cs.some(function(c){return /^(air_source|compressor)$/.test(c.type)});if(!hasAir&&cs.some(function(c){return isAct(c)||isV(c)}))add(0,[],"圖面沒有「氣源」元件，模擬時無法供氣");
  state.wires.forEach(function(w){[w.from,w.to].forEach(function(r){var a=String(r).split(".");var c=findComp(a[0]);var ok=false;if(c){var rest=a.slice(1).join(".");ok=/^e:/.test(rest)||portsOf(c).some(function(p){return p.id===a[1]})}if(!ok)add(0,c?[c.id]:[],"有管路接到不存在的接口，請刪除後重新拉線")})});
  cs.forEach(function(c){if(c.type!=="island"||c.rot||c.mir)return;var r=islInfo(c);r.info.forEach(function(x,li){if(x.e&&x.s)add(0,[c.id],"閥島 "+["1","3","5"][li]+" 線同時接到電磁閥的供氣口(1)與排氣口(3/5)，供排氣互衝")});
   if(r.any)r.vent.forEach(function(v,li){if(v)return;var ln=["1","3","5"][li];var open=[ln+"L",ln+"R"].filter(function(e){return !cn[c.id+"."+e]});if(open.length===2)add(0,[c.id],"閥島供氣線（"+ln+" 線）兩端都沒有接氣源");else if(open.length)add(1,[c.id],"閥島供氣線 "+open.join("、")+" 端口未接塞頭，會漏氣")})});
@@ -31,11 +31,12 @@ function check(){var out=[];function add(lv,ids,msg){out.push({lv:lv,ids:ids,msg
  var INL160={check:1,flowin:1,flowout:1,flowmid:1,filter:1,regulator:1,regline:1,lubricator:1,frl:1,fr2:1,frl_e:1,energy:1,aff:1,afm:1,dryer:1,qcoup:1,fitting:1,fit_s:1,fit_l:1,ballv:1,pcheck:1,vac_filter:1,flowsw:1,residual:1,booster:1,itv:1,tee:1,ytee:1,cross:1};
  cs.forEach(function(c){if(SKIP160[c.type]||isAct(c)||isV(c))return;var ps=[];try{ps=portsOf(c)}catch(e){}if(!ps.length)return;var miss=ps.filter(function(p){return !cn[c.id+"."+p.id]}).map(function(p){return p.id});if(!miss.length)return;
   if(miss.length===ps.length){add(1,[c.id],nmOf(c)+"：沒有接任何管路");return}
-  if(INL160[c.type])add(1,[c.id],nmOf(c)+"："+miss.join("、")+" 口未接"+(/^(tee|ytee|cross)$/.test(c.type)?"，沒用到的口要接塞頭":""))});
+  if(INL160[window.__sim.bt(c.type)])add(1,[c.id],nmOf(c)+"："+miss.join("、")+" 口未接"+(/^(tee|ytee|cross)$/.test(c.type)?"，沒用到的口要接塞頭":""))});
  cs.forEach(function(c){if(!isAct(c)||portsOf(c).length<2)return;var direct=false;state.wires.forEach(function(w){[[w.from,w.to],[w.to,w.from]].forEach(function(pr){if(String(pr[0]).split(".")[0]!==c.id)return;if(isV(findComp(String(pr[1]).split(".")[0])))direct=true})});if(direct)add(2,[c.id],nmOf(c)+"：直接接方向閥，建議加裝排氣調速閥（meter-out）讓速度穩定")});
  var dk={};(state.docks||[]).forEach(function(d){var a=String(d.a).split(".")[0],b=String(d.b).split(".")[0];dk[a+"|"+b]=dk[b+"|"+a]=1});var bx=cs.filter(function(c){return c.type!=="note"&&c.type!=="island"}).map(bbox);
  for(var i=0;i<bx.length;i++)for(var j=i+1;j<bx.length;j++){var A=bx[i],B=bx[j];if(dk[A.c.id+"|"+B.c.id])continue;var ix=Math.min(A.x2,B.x2)-Math.max(A.x1,B.x1),iy=Math.min(A.y2,B.y2)-Math.max(A.y1,B.y1);if(ix>0&&iy>0&&ix*iy>0.25*Math.min(A.a,B.a))add(1,[A.c.id,B.c.id],nmOf(A.c)+" 與 "+nmOf(B.c)+" 重疊，拉線容易接錯（可按「排開重疊」）")}
  var nob=cs.filter(function(c){return c.type!=="note"&&!c.props.brand&&!c.props.model});if(nob.length)add(2,[nob[0].id],nob.length+" 個元件尚未填品牌／型號（BOM 會空白，雙擊元件可填寫）");
+ try{if(window.__drcX180)out=out.concat(window.__drcX180(nmOf))}catch(e){console.warn(e)}
  return out}
 window.__drc134=check;
 var LV=[["錯誤","#D32F2F","#FDECEA"],["警告","#E65100","#FFF3E0"],["建議","#1565C0","#E8F1FB"]];

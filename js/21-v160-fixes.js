@@ -173,7 +173,7 @@
   }
   var INL = { check: 1, flowin: 1, flowout: 1, flowmid: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, fr2: 1, aff: 1, afm: 1, qcoup: 1, fitting: 1, fit_s: 1, ballv: 1, vac_filter: 1, flowsw: 1, residual: 1, dryer: 1 };
   function findInsert(c) {
-    if (!INL[c.type]) return false;
+    if (!INL[window.__sim.bt(c.type)]) return false;
     var ps = portsOf(c); if (ps.length !== 2) return false;
     var refs = ps.map(function (p) { return c.id + "." + p.id; });
     if (state.wires.some(function (w) { return refs.indexOf(w.from) >= 0 || refs.indexOf(w.to) >= 0; })) return false;
@@ -473,7 +473,7 @@
      ===================================================================== */
   /* 找不到閥位時，說明是哪裡沒接好 */
   var PASSD = { vac_filter: 1, vac_sw: 1, psw_e: 1, vac_gauge: 1, tee: 1, ytee: 1, cross: 1, fit_s: 1, fit_l: 1, fitting: 1, check: 1, pcheck: 1, flowin: 1, flowout: 1, flowmid: 1, qexh: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, frl_e: 1, fr2: 1, energy: 1, aff: 1, afm: 1, dryer: 1, tank: 1, qcoup: 1, ballv: 1, residual: 1, booster: 1, flowsw: 1, itv: 1, shuttle: 1 };
-  function isValveC(c) { var d = SYM[c.type]; if (!d || c.type === "island") return false; return /方向閥|電磁閥|氣控閥|手動閥/.test(d.cat || "") || c.type === "hand32"; }
+  function isValveC(c) { return !!c && c.type !== "island" && !!SYM[c.type] && window.__sim.valveConn(c.type, "*").length > 0; }
   function adj() {
     var m = {}; function add(a, b) { (m[a] = m[a] || []).push(b); (m[b] = m[b] || []).push(a); }
     state.wires.forEach(function (w) { if (!w.hose) add(w.from, w.to); });
@@ -502,7 +502,7 @@
   }
   function fedOK(v) {
     if (v.props.station) return true;
-    var M = adj(); return reach(v.id + ".1", M, true).some(function (r) { var c = cmp(r); return c && c.type === "air_source"; });
+    var M = adj(); return reach(v.id + ".1", M, true).some(function (r) { var c = cmp(r); return c && /^(air_source|compressor)$/.test(c.type); });
   }
   function diagnose(act) {
     var vs = ctrlValves(act), lab = aLab(act);
@@ -510,7 +510,7 @@
     if (open.length) return { id: act.id, t: "「" + lab + "」的 " + open.map(function (p) { return p.id; }).join("、") + " 口沒有接管路" };
     if (!vs.length) return { id: act.id, t: "「" + lab + "」的管路沒有接到任何方向閥" };
     var nf = vs.filter(function (v) { return !fedOK(v); });
-    if (nf.length && state.comps.some(function (c) { return c.type === "air_source"; })) return { id: nf[0].id, t: nf.map(vLab).join("、") + " 的 1 口沒有接到氣源（請接到三點組合出口或主管路）" };
+    if (nf.length && state.comps.some(function (c) { return /^(air_source|compressor)$/.test(c.type); })) return { id: nf[0].id, t: nf.map(vLab).join("、") + " 的 1 口沒有接到氣源（請接到三點組合出口或主管路）" };
     return null;
   }
   var dObs = new MutationObserver(function () {
@@ -599,7 +599,7 @@
       var cc = c.props.calc || (c.props.calc = { bore: 20, rod: 8, stroke: 100, cpm: 10, _d: 1 });
       var D = cc.bore || 0, d = cc.rod || 0;
       var nT = cc.twin ? 2 : 1, Fp = nT * MPa * Math.PI / 4 * (cc.thru ? Math.max(0, D * D - d * d) : D * D), Fr = nT * MPa * Math.PI / 4 * Math.max(0, D * D - d * d);
-      if (c.type === "cyl_single" || c.type === "cyl_spe") Fr = 0;
+      if (window.__sim.ACTS[c.type] === 1 || window.__sim.ACTS[c.type] === 3) Fr = 0;
       var ld = c.props.load || {}, kg = parseFloat(ld.kg) || 0, mt = ld.mt || "h";
       var F = mt === "vd" ? Fr : Fp, need = mt === "h" ? kg * 9.81 * 0.3 : kg * 9.81;
       var lim = mt === "h" ? 70 : 50, pct = F > 0 && kg > 0 ? need / F * 100 : null;
@@ -607,7 +607,7 @@
       h += '<tr data-f="' + c.id + '"><td>' + (c.no || "—") + "</td><td>" + esc((c.props.tag ? c.props.tag + " " : "") + (SYM[c.type] || {}).nm) + (c.props.model ? "<br><small>" + esc(c.props.model) + "</small>" : "") + "</td><td>" + D + (cc.twin ? "×2" : "") + (cc.thru ? "（雙出桿）" : "") + "</td><td>" + d + "</td><td>" + Fp.toFixed(0) + "</td><td>" + (Fr ? Fr.toFixed(0) : "—") + '</td><td><input type="number" min="0" step="0.1" data-k="kg" value="' + (kg || "") + '" placeholder="0" style="width:70px"></td><td><select data-k="mt">' + MT.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === mt ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") + "</select></td><td>" + (pct == null ? "—" : pct.toFixed(0) + "%") + "</td><td>" + ok + "</td></tr>";
     });
     h += "</table><div class=\"note\" style=\"margin-top:6px\">理論出力＝壓力×活塞面積（拉力扣掉活塞桿；雙軸缸兩支活塞×2；雙出桿推拉都扣活塞桿）。水平以摩擦係數 0.3 估算；有導軌、加減速或衝擊時請再放大餘裕。缸徑、桿徑在上面的表格修改。</div>";
-    box.innerHTML = h;
+    if (window.__patch180) window.__patch180(box, h); else box.innerHTML = h;
   }
   $("pg-air").addEventListener("change", function (e) {
     var t = e.target, tr = t.closest && t.closest("tr[data-f]"); if (!tr) return;
@@ -623,8 +623,8 @@
   /* =====================================================================
      11. I/O 點位表
      ===================================================================== */
-  var COIL = { v52s: ["14"], v32s: ["14"], v32so: ["14"], v22: ["14"], v22no: ["14"], v52d: ["14", "12"], v53c: ["14", "12"], v53o: ["14", "12"], v53e: ["14", "12"], vac_mod: ["14", "12"] };
-  var INP = { psw_e: "壓力開關", vac_sw: "真空開關", flowsw: "流量開關", reed: "磁簧開關" };
+  var COIL = { v52s: ["14"], v32s: ["14"], v32so: ["14"], v22: ["14"], v22no: ["14"], v52d: ["14", "12"], v53c: ["14", "12"], v53o: ["14", "12"], v53e: ["14", "12"], vac_mod: ["14", "12"] }; COIL = Object.assign(window.__sim.maps.COIL, COIL);
+  var INP = { psw_e: "壓力開關", vac_sw: "真空開關", flowsw: "流量開關", reed: "磁簧開關" }; INP = Object.assign(window.__sim.maps.INP, INP);
   function verb(c, t) {
     if (/^gripper/.test(c.type)) return t ? "夾持" : "放開";
     if (c.type === "rotary") return t ? "旋轉" : "回轉";
@@ -666,7 +666,7 @@
       var p = c.props, io = p.io || {};
       if (COIL[c.type]) COIL[c.type].forEach(function (k) {
         var auto = coilEffect(c, k);
-        out.push({ kind: "Y", id: c.id, k: k, no: c.no, tag: vLab(c), what: "線圈 " + k + (c.type === "v52s" || c.type === "v32s" || c.type === "v32so" || c.type === "v22" || c.type === "v22no" ? "" : (k === "14" ? "（左）" : "（右）")), auto: auto, addr: io[k] || "", memo: (p.ioMemo || {})[k] || "", model: p.model || "" });
+        out.push({ kind: "Y", id: c.id, k: k, no: c.no, tag: vLab(c), what: "線圈 " + k + (COIL[c.type].length === 1 ? "" : (k === "14" ? "（左）" : "（右）")), auto: auto, addr: io[k] || "", memo: (p.ioMemo || {})[k] || "", model: p.model || "" });
       });
       if (c.type === "itv") out.push({ kind: "AO", id: c.id, k: "AO", no: c.no, tag: vLab(c), what: "壓力設定（類比輸出）", auto: "", addr: io.AO || "", memo: (p.ioMemo || {}).AO || "", model: p.model || "" });
       if (INP[c.type]) inp.push({ kind: "X", id: c.id, k: "S", no: c.no, tag: vLab(c), what: INP[c.type], auto: "", addr: io.S || "", memo: (p.ioMemo || {}).S || "", model: p.model || "" });
@@ -729,7 +729,7 @@
     try {
       S.S.coil = {}; S.S.vs = {}; S.S.man = {}; S.S.pilot = {}; S.S.force = null; S.S.cut = !!cut;
       /* 斷氣：氣源那一端視為排空（主管路的殘壓會洩掉） */
-      if (cut) state.comps.forEach(function (q) { if (q.type !== "air_source") return; var v = { id: "__v160_" + q.id, type: "silencer", x: -99999, y: -99999, rot: 0, mir: 0, props: {} }; state.comps.push(v); state.docks = state.docks || []; var d = { a: q.id + ".OUT", b: v.id + ".1" }; state.docks.push(d); tmp.push([v, d]); });
+      if (cut) state.comps.forEach(function (q) { if (!/^(air_source|compressor)$/.test(q.type)) return; var v = { id: "__v160_" + q.id, type: "silencer", x: -99999, y: -99999, rot: 0, mir: 0, props: {} }; state.comps.push(v); state.docks = state.docks || []; var d = { a: q.id + ".OUT", b: v.id + ".1" }; state.docks.push(d); tmp.push([v, d]); });
       var net = S.compute();
       if (/^pad/.test(c.type)) return { pad: S.pst(net, c.id + ".V") };
       var A = S.pst(net, c.id + ".A"), B = hasP(c, "B") ? S.pst(net, c.id + ".B") : null;
@@ -785,7 +785,7 @@
   $("safe160").addEventListener("click", function (e) { var td = e.target.closest("td.go160"); if (td) goComp(td.getAttribute("data-go")); });
   $("b-safe-copy").addEventListener("click", function () { copyTSV([["編號", "代號", "元件", "控制閥", "斷電時", "斷氣時", "注意"]].concat(safeRows().map(function (r) { return [r.no || "", r.lab, r.nm, r.valve, r.off, r.air, String(r.risk).replace(/^~/, "")]; })), "已複製斷電・斷氣狀態表"); });
   window.__io160 = function () { try { ioTable(); } catch (e) { console.warn(e); } try { safeTable(); } catch (e) { console.warn(e); } };
-  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, inline: function (t) { return !!INL[t]; }, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
+  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, inline: function (t) { return !!INL[window.__sim.bt(t)]; }, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
 
   /* =====================================================================
      13. 樣式
