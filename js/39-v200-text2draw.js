@@ -106,6 +106,7 @@
   function find(o, re) { var A = acts(o); for (var i = 0; i < o.units.length; i++) if (re.test(o.units[i].m) && A[i]) return A[i].join("&"); return null; }
   function mv(n, d) { return n.split("&").map(function (x) { return x + d; }).join("&"); }
   function defSeq(o) {
+    if (o.units.length === 1 && o.units[0].m === "X10") { var q = acts(o)[0]; return [mv(q[0], "+"), mv(q[1], "+"), mv(q[0], "-"), mv(q[1], "-")].join(" "); }   /* 純氣動順序是接管決定的，只能照 A+ B+ A- B- */
     var A = acts(o), X = find(o, /^H/), Z = find(o, /^V\d/), E = find(o, /^(G|VA)/), all = []; Object.keys(A).forEach(function (i) { if (o.units[i].m === "T03") all = all.concat(A[i]); else all.push(A[i].join("&")); });
     if (X && Z && E && all.length === 3) return [mv(Z, "+"), mv(E, "+"), mv(Z, "-"), mv(X, "+"), mv(Z, "+"), mv(E, "-"), mv(Z, "-"), mv(X, "-")].join(" ");
     return all.map(function (n) { return mv(n, "+"); }).concat(all.slice().reverse().map(function (n) { return mv(n, "-"); })).join(" ");

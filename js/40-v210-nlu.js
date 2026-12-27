@@ -120,7 +120,7 @@
     body = dropNeg(body);
     var cust = terms(), famOf = function (id) { return { H: "h", V: "z", C: "clamp", G: "grip", R: "rot", VA: "pad", B: "blow", X: "cust", T: { T01: "stop", T02: "stop", T03: "sep", T04: "lift", T05: "pin" }[id] }[id.replace(/\d+$/, "")] || "cust"; };
     /* 條件常跟機構隔一個逗號，所以先記住目前的機構 */
-    var addN = 0, cur = null, pend = {}, sep = "[。；\\n，、]|然後|接著|之後|以後|最後|完成後|做完後?|(?<!不)再(?!加)|並且|以及|還有|還要(?=[一兩二三有加])|搭配|而且";
+    var LT = {}, addN = 0, cur = null, pend = {}, sep = "[。；\\n，、]|然後|接著|之後|以後|最後|完成後|做完後?|(?<!不)再(?!加)|並且|以及|還有|還要(?=[一兩二三有加])|搭配|而且";
     function units(f, s) { return U.filter(function (u) { return u.f === f && (s == null || u.s === s); }); }
     function add(f, s, name, n) { var u = { f: f, s: s, name: name, n: n || 1, a: {}, w: [] }; U.push(u); return u; }
     function ev(u, d) { if (u && d) EV.push([u, d]); }
@@ -150,6 +150,8 @@
         if (h.f === "lift") h.cyl = /往上推|向上推|舉/.test(h.w) || /(?:雙動|垂直)?缸[^，]{0,20}(?:往上|向上)/.test(c);
       });
       H = H.filter(function (h) { return h.f !== "skip"; });
+      /* 「A 缸…，B 缸…」：不同字母是不同支，同字母是同一支 */
+      var lm = /(?:^|[^A-Za-z])([A-H])\s*氣?缸/.exec(c), lt = lm ? lm[1] : "", lu = lt && LT[lt]; if (lt && !lu && Object.keys(LT).length) newOne = true; if (lu) { cur = lu; newOne = false; }
       if (H.some(function (h) { return h.f === "lift"; })) H = H.filter(function (h) { return h.f !== "z" || h.d === "-"; });
       /* 「氣缸」是補語：句子裡有更明確的機構就只拿它的數量 */
       var cyl = H.filter(function (h) { return h.f === "cyl"; }), main = H.filter(function (h) { return !/^(cyl|rel|recip)$/.test(h.f); }), noun = {};
@@ -172,10 +174,11 @@
         if (f === "rel") { var hd = cur && /^(pad|grip|clamp)$/.test(cur.f) ? cur : units("pad")[0] || units("grip")[0] || units("clamp")[0]; if (hd) ev(hd, "-"); else if (!cur && !U.length) attrs(c, pend); else G.rel = 1; if (cur && H.length === 1) attrs(c, cur.a); return; }
         if (f === "recip") { if (units("recip").length) return; u = cur && /^(h|cyl)$/.test(cur.f) ? cur : units("cyl")[0]; if (AT.noelec.test(T0)) { if (u) { u.f = "recip"; u.name = "往復"; } else { u = add("recip", "", "往復"); } cur = u; } else if (!u) cur = add("cyl", "", "推缸"); return; }
         if (h.fix) { u = U.filter(function (x) { return x.fix === h.fix && x.name === h.n; })[0]; if (!u) { u = add(f, h.s, h.n, q.n); u.fix = h.fix; } attrs(seg, u.a); params(seg, u); u.w.push(h.w); ev(u, "+"); cur = u; return; }
+        if (lu && /^(h|cyl)$/.test(f) && /^(h|cyl)$/.test(lu.f) || lu && f === lu.f) { attrs(c, lu.a); params(c, lu); if (h.d) ev(lu, h.d); return; }
         var same = units(f), sub = f === "h" ? h.s : null;
         if (f === "h" && h.s === "go" && (has("stop") || has("pin"))) return;
         if (f === "h" && h.s === "go" && cur && /^(stop|pin|lift|z|clamp)$/.test(cur.f) && i > 0) { attrs(c, cur.a); return; }
-        if (f === "h" && /^(back|go)$/.test(h.s)) { u = cur && cur.f === "h" ? cur : same[same.length - 1] || units("cyl").pop() || null; if (!u) { if (h.s === "back" && !isSeq && !(cur && /^(grip|pad|rot)$/.test(cur.f) && /後退|後拉|退/.test(h.w))) { if (cur) attrs(c, cur.a); return; } u = add("h", "", "推缸"); } ev(u, h.d); attrs(seg, u.a); params(seg, u); cur = u; return; }
+        if (f === "h" && /^(back|go)$/.test(h.s)) { u = lt && newOne ? add("h", "", "推缸") : cur && cur.f === "h" ? cur : same[same.length - 1] || units("cyl").pop() || null; if (!u) { if (h.s === "back" && !isSeq && !(cur && /^(grip|pad|rot)$/.test(cur.f) && /後退|後拉|退/.test(h.w))) { if (cur) attrs(c, cur.a); return; } u = add("h", "", "推缸"); } ev(u, h.d); attrs(seg, u.a); params(seg, u); cur = u; if (lt && !LT[lt]) LT[lt] = u; return; }
         if (f === "h" && !h.s) sub = /滑台|無桿/.test(h.w) ? "x" : "";
         if (f === "cyl" && cur && U.length === 1 && q.n === 1 && /^\s*(?:只)?(?:用|由|靠)/.test(c)) { attrs(c, cur.a); params(c, cur); return; }
         if (f === "cyl") { same = U.filter(function (x) { return /^(cyl|h|z|lift)$/.test(x.f); }); if (!q.x && !newOne && cur && !same.length && /^(clamp|press|stop|pin|sep)$/.test(cur.f)) u = cur; else if (same.length && !q.x && !newOne) u = cur && same.indexOf(cur) >= 0 ? cur : same[same.length - 1]; }
@@ -188,7 +191,7 @@
         if (addN) { q = { n: q.n + addN, x: 1 }; addN = 0; } if (/[和跟與]/.test(c) && /各[一1][支個]/.test(c) && q.n === 1 && !MULTI1[f] && main.length === H.length && H.every(function (g) { return g.f === f; })) q = { n: 2, x: 1 };
         var fresh = !u; if (fresh) { u = add(f, f === "h" ? sub : h.s, h.n || (f === "h" && sub === "x" ? "X 橫移" : NAME[f]), q.n); if (h.cyl) u.cyl = 1; if (f === "cyl" && q.n > 1 && !used.some(function (g) { return g[0] > h.b; }) && !/依序|輪流|同步|同時|一起/.test(c)) u.gen = 1; if (f === "h" && sub === "x" && /移/.test(h.w) === false && h.w === "滑台") u.a.slide = "滑台"; Object.keys(pend).forEach(function (k) { if (/^(kg|bore|stroke|t|dir)$/.test(k)) u[k] = pend[k]; else u.a[k] = pend[k]; }); pend = {}; noun[f + "/" + sub] = u; }
         else if (q.x && q.n > u.n && MULTI1[f]) u.n = q.n;
-        attrs(main.length <= 1 ? c : seg, u.a); params(main.length <= 1 ? c : seg, u); u.w.push(h.w); cur = u;
+        attrs(main.length <= 1 ? c : seg, u.a); params(main.length <= 1 ? c : seg, u); u.w.push(h.w); cur = u; if (lt && !LT[lt]) LT[lt] = u;
         if (h.d) ev(u, u.f === "lift" || (u.f === "z" && u.a.up && !u.s) ? (h.f === "z" ? (h.d === "+" ? "-" : "+") : h.d) : h.d); else if (/^(stop|pin)$/.test(u.f)) ev(u, "+");
       });
       /* 一句裡多個機構時，句尾的條件給最後一個；安全條件給垂直軸和夾持 */
@@ -212,6 +215,12 @@
     }
     if (!U.length && /手動|按鈕|按一下|按下/.test(T0) && /氣動門|開|關|缸/.test(T0)) U.push({ f: "h", s: "door", name: /門/.test(T0) ? "門" : "推缸", n: 1, a: { man: "手動" }, w: ["手動"] });
     if (!U.length) return title && !parse.deep ? (function () { parse.deep = 1; try { return parse(title); } finally { parse.deep = 0; } })() : null;
+    /* 純氣動：兩缸順序、延時回程、按鈕記憶 */
+    if (AT.noelec.test(T0)) {
+      var ac = U.filter(function (u) { return u.f === "h" || u.f === "cyl"; }), an = ac.reduce(function (t, u) { return t + u.n; }, 0), fx = "";
+      if (ac.length === U.length) { if (an === 2 && /順序|依序|先|再|然後/.test(T0)) fx = "X10"; else if (an === 1 && /延時|延遲|自動(?:縮|退|回)|停[^。]{0,10}(?:再|自動)?[縮退回]/.test(T0)) fx = "X09"; else if (an === 1 && /按鈕|按一下|按下/.test(T0) && !/放開就/.test(T0)) fx = "X08"; }
+      if (fx) { U = [{ f: "cust", s: "", name: "氣缸", n: 1, a: {}, w: ["純氣動"], fix: fx }]; EV = []; }
+    }
     if (U.length === 1) attrs(body, U[0].a);   /* 只有一個機構：條件寫在哪一句都算它的 */
     var hit = []; LEX.forEach(function (r) { r.re.lastIndex = 0; var x; while ((x = r.re.exec(T0))) { if (!x[0]) { r.re.lastIndex++; continue; } if (r.f !== "bare" && r.f !== "gc" || true) hit.push([x.index, x.index + x[0].length]); } });
     for (var ak in AT) { var am = AT[ak].exec(T0); if (am && am[0]) hit.push([am.index, am.index + am[0].length]); }

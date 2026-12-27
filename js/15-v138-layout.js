@@ -261,7 +261,7 @@
   /* ---------- 起手卡片（空白畫布） ---------- */
   var sc = document.createElement("div"); sc.id = "start138";
   sc.innerHTML = '<div class="start170" role="region" aria-label="開始">' +
-    '<button data-go="lib"><b>從模組庫插入迴路</b><span>116 個常用迴路</span></button>' +
+    '<button data-go="lib"><b>從模組庫插入迴路</b><span>' + ((window.MODLIB && window.MODLIB.mods.length) || 116) + ' 個常用迴路</span></button>' +
     '<button data-go="mach"><b>從整機範本開始</b><span>取放、壓合等 10 種</span></button>' +
     '<button data-go="parts"><b>從元件開始畫</b><span>左側點選或拖曳到圖上</span></button>' +
     '<button data-go="open"><b>開啟檔案</b><span>.json，也可直接拖進視窗</span></button></div>';
