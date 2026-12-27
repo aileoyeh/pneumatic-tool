@@ -1,6 +1,6 @@
 /* ===== v2.3.0 介面。蓋在 ui.css 上面。
    原則：架構位置不變；常用的顯眼、少用的退後；一種主色（藍）代表「可以按／選取中」，綠色只給「動作模擬」，橘紅只給警告與錯誤。 ===== */
-:root{--top:#22303D;--topline:#33475A;--tb:44px;--tbar:58px;--chrome:#F1F3F5;--panel:#fff;--line:#D5DAE0;--line2:#E7EAEE;--sub:#56616D;--mut:#56616D;--hov:#EAEEF2;--accs:#E3EEF9;--bg:#F1F3F5;--r:6px;--lw:276px;--rw:292px;--go:#1F7A3D;--goh:#186332;
+:root{--top:#ECEDEF;--topline:#DDE0E5;--tb:44px;--tbar:58px;--chrome:#F1F3F5;--panel:#fff;--line:#D5DAE0;--line2:#E7EAEE;--sub:#56616D;--mut:#56616D;--hov:#EAEEF2;--accs:#E3EEF9;--bg:#F1F3F5;--r:6px;--lw:276px;--rw:292px;--go:#1F7A3D;--goh:#186332;
   --sh:0 6px 20px rgba(24,36,48,.16),0 1px 3px rgba(24,36,48,.12)}
 body{background:var(--chrome)}
 /* 按鈕、欄位 */
@@ -13,21 +13,18 @@ input[type=checkbox],input[type=radio],input[type=range]{min-height:0}
 #pal-q,#lib-q{height:34px}
 
 /* 頂列 */
-.topbar{background:var(--top);color:#fff;border-bottom:0;padding:0 8px 0 14px;gap:14px}
-.topbar .apptitle{color:#fff;font-size:14px;margin-right:12px}
-.topbar .apptitle .ver{color:#A9B8C6!important}
-.topbar .tbtn{color:#E4EAF0;padding:0 11px}
-.topbar .tbtn:hover,.topbar .tbtn[aria-expanded=true]{background:var(--topline);color:#fff}
-.tbtn .i-pl,.tbtn .i-pr{border-color:#C9D4DE;border-radius:2px}.tbtn .i-pl::after,.tbtn .i-pr::after{background:#C9D4DE}
-.topbar #b-t2d{align-self:center;height:30px;margin-left:8px;padding:0 14px;border-radius:var(--r);background:#2F7FCB;color:#fff;font-weight:600}
-.topbar #b-t2d:hover{background:#4390DB}
-.docname{height:30px;color:#fff!important;border-radius:var(--r)!important;font-size:14px!important}
-.docname:hover{border-color:#5B7186!important}.docname:focus{color:var(--ink)!important}
-.docname::placeholder{color:#A9B8C6}
-.topbar .tab{color:#C9D4DE;padding:0 15px;font-size:13.5px;margin-top:6px;border-radius:var(--r) var(--r) 0 0}
-.topbar .tab:hover{color:#fff;background:var(--topline)}
-.topbar .tab.on{background:#fff;color:var(--ink);box-shadow:none;margin-bottom:0}
-.topbar button:focus-visible{outline-color:#9CCBFA!important}
+.topbar{background:var(--top);color:var(--ink);border-bottom:1px solid var(--line);padding:0 8px 0 14px;gap:14px}
+.topbar .apptitle{color:var(--ink);font-size:14px;margin-right:12px}
+.topbar .apptitle .ver{color:var(--sub)!important}
+.topbar .tbtn{color:var(--ink);padding:0 11px}
+.topbar .tbtn:hover,.topbar .tbtn[aria-expanded=true]{background:var(--topline);color:var(--ink)}
+.tbtn .i-pl,.tbtn .i-pr{border-radius:2px}
+.topbar #b-t2d{align-self:center;height:30px;margin-left:8px;padding:0 14px;border-radius:var(--r);background:var(--acc);color:#fff;font-weight:600}
+.topbar #b-t2d:hover{background:#17548F;color:#fff}
+.docname{height:30px;border-radius:var(--r)!important;font-size:14px!important}
+.topbar .tab{color:var(--sub);padding:0 15px;font-size:13.5px;margin-top:6px;border-radius:var(--r) var(--r) 0 0}
+.topbar .tab:hover{color:var(--ink);background:var(--topline)}
+.topbar .tab.on{background:#fff;color:var(--ink);box-shadow:inset 0 2px 0 var(--acc),1px 0 0 var(--line),-1px 0 0 var(--line);margin-bottom:-1px}
 .dd,#cmenu138,#bdm138,#palmenu{border-color:var(--line)!important;border-radius:8px!important;box-shadow:var(--sh)!important;padding:6px!important}
 .dd .ddi{border-radius:4px;padding:7px 12px 7px 26px}
 #cmenu138 button,#bdm138 button{border-radius:4px;padding:7px 12px}
@@ -121,7 +118,7 @@ input[type=checkbox],input[type=radio],input[type=range]{min-height:0}
 /* 狀態列、訊息、對話框 */
 #pg-draw.wrap{grid-template-rows:auto minmax(0,1fr) 27px}
 .statusbar{background:#fff}#pg-draw .statusbar .hint,#data-src,#st-xy170,#zoom138 #zl{line-height:26px}#zoom138 .btn{height:26px}
-.t138,#v127toast,#cpb136{border-radius:8px!important;padding:9px 16px!important;font-size:13px!important;background:var(--top)!important;box-shadow:var(--sh)!important}
+.t138,#v127toast,#cpb136{border-radius:8px!important;padding:9px 16px!important;font-size:13px!important;background:#2B3138!important;box-shadow:var(--sh)!important}
 .mbox,.dlgbox,#keys134 .bx,#tourov>div,#simtour{border-radius:10px!important;border-color:var(--line)!important;box-shadow:var(--sh)!important}
 #simtour>div{border-radius:0!important;box-shadow:none!important;border:0}
 .dlgbox{padding:20px}.t2d .dlgbox{padding:0}
