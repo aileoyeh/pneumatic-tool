@@ -68,6 +68,17 @@
     function fill(L, p) { for (var i = 1; i + 1 < p.length; i++) { var a = p[0], b = p[i], c = p[i + 1]; g([0, "SOLID", 8, L, 62, cc, 10, a[0], 20, a[1], 30, 0, 11, b[0], 21, b[1], 31, 0, 12, c[0], 22, c[1], 32, 0, 13, c[0], 23, c[1], 33, 0]); cnt.solid = (cnt.solid || 0) + 1; } }
     function convex(p) { var sg = 0; for (var i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-6) continue; if (sg && z * sg < 0) return false; sg = z; } return !!sg; }
     function dark(c, op) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return !!m && op > .5 && Math.min(+m[1], +m[2], +m[3]) < 170; }
+    /* 跨線處：畫面用白底蓋住直線再畫半圓，CAD 沒有白底，所以把直線在那一段真的斷開 */
+    var gaps = [].map.call(root.querySelectorAll("[data-hopcover]"), function (e) { var M = base.multiply(e.getScreenCTM()), a = P(M, +e.getAttribute("x1"), +e.getAttribute("y1")), b = P(M, +e.getAttribute("x2"), +e.getAttribute("y2")); return { x: +a[0], lo: Math.min(a[1], b[1]), hi: Math.max(a[1], b[1]) }; });
+    function cut(pts) {
+      if (!gaps.length) return [pts]; var out = [], cur = [pts[0]];
+      for (var i = 0; i + 1 < pts.length; i++) {
+        var a = pts[i], b = pts[i + 1], x = +a[0], up = +b[1] > +a[1], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+        if (Math.abs(x - b[0]) < .05) gaps.filter(function (q) { return Math.abs(q.x - x) < .05 && q.lo >= lo - .01 && q.hi <= hi + .01; }).sort(function (p, q) { return up ? p.lo - q.lo : q.lo - p.lo; }).forEach(function (q) { cur.push([a[0], num(up ? q.lo : q.hi)]); out.push(cur); cur = [[a[0], num(up ? q.hi : q.lo)]]; });
+        cur.push(b);
+      }
+      out.push(cur); return out;
+    }
     function hidden(e) { for (var p = e; p && p !== root.parentNode; p = p.parentNode) { var s = getComputedStyle(p); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return true; } return false; }
     [].forEach.call(root.querySelectorAll("line,rect,circle,ellipse,path,polyline,polygon,text"), function (e) {
       if (e.closest("[data-port],defs,.nb150,[data-simov]")) return;
@@ -84,7 +95,7 @@
       else if (tag === "circle") { var c = P(M, at("cx"), at("cy")); if (solid) { var pc = []; for (var b0 = 0; b0 < 16; b0++) pc.push(P(M, at("cx") + at("r") * Math.cos(b0 * Math.PI / 8), at("cy") + at("r") * Math.sin(b0 * Math.PI / 8))); fill(L, pc); } g([0, "CIRCLE", 8, L, 62, cc, 6, lt, 10, c[0], 20, c[1], 30, 0, 40, num(at("r") * sc * K)]); cnt.circle++; }
       else if (tag === "ellipse") { var ps = []; for (var a = 0; a < 24; a++) ps.push(P(M, at("cx") + at("rx") * Math.cos(a * Math.PI / 12), at("cy") + at("ry") * Math.sin(a * Math.PI / 12))); F(ps, true); }
       else if (tag === "polyline" || tag === "polygon") { var v = (e.getAttribute("points") || "").match(/-?[\d.]+/g) || [], q = []; for (var i = 0; i + 1 < v.length; i += 2) q.push(P(M, +v[i], +v[i + 1])); if (q.length > 1) F(q, tag === "polygon"); }
-      else if (tag === "path") pathPolys(e.getAttribute("d")).forEach(function (o) { F(o.p.map(function (p) { return P(M, p[0], p[1]); }), o.c); });
+      else if (tag === "path") pathPolys(e.getAttribute("d")).forEach(function (o) { var q = o.p.map(function (p) { return P(M, p[0], p[1]); }); if (wo && !o.c) cut(q).forEach(function (k) { poly(L, lt, k, false); }); else F(q, o.c); });
       else if (tag === "text") {
         if (no(fl)) return; var sp = e.querySelectorAll("tspan"), list = sp.length ? [].slice.call(sp) : [e];
         /* 給左下起點＋「布滿」終點：會重算對齊的 CAD 字寬和畫面一致；不重算的看圖軟體從起點開始寫，也不會跑掉 */
@@ -94,6 +105,16 @@
           g([0, "TEXT", 8, tw ? L : L === "NOTE" ? "NOTE" : "TEXT", 62, tw ? 256 : cc, 10, A[0], 20, A[1], 30, 0, 40, num(fs * sc * K * .72), 1, uni(tx), 50, num(ang), 7, "CJK", 72, 5, 11, B[0], 21, B[1], 31, 0]); cnt.text++;
         });
       }
+    });
+    /* 接點：獨立圖層 PORT，可在 CAD 關閉。連座上的分接點畫實心，和跨過去的線分得開 */
+    layers.PORT = 7; cc = 256;
+    state.comps.forEach(function (c) {
+      if (c.type === "note") return; var tap = {}; (c.type === "island" && c.props.taps || []).forEach(function (t) { tap[t.id] = 1; });
+      portsOf(c).forEach(function (p) {
+        var q = portPos(c.id + "." + p.id); if (!q) return; var x = (q.x - bb.x) * K, y = (H - q.y) * K, rr = tap[p.id] ? .6 : .75;
+        if (tap[p.id]) { var v = []; for (var i = 0; i < 12; i++) v.push([num(x + rr * Math.cos(i * Math.PI / 6)), num(y + rr * Math.sin(i * Math.PI / 6))]); fill("PORT", v); }
+        g([0, "CIRCLE", 8, "PORT", 62, 256, 6, "CONTINUOUS", 10, num(x), 20, num(y), 30, 0, 40, rr]); cnt.port = (cnt.port || 0) + 1;
+      });
     });
     var W = num(bb.w * K), T = num(bb.h * K), nm = (state.meta.name || "未命名迴路") + (state.meta.ver ? "　版本 " + state.meta.ver : "") + (state.meta.date ? "　" + state.meta.date : "");
     g([0, "TEXT", 8, "NOTE", 10, 0, 20, num(bb.h * K + 6), 30, 0, 40, 4.5, 1, uni(nm), 7, "CJK"]);
