@@ -9,6 +9,14 @@
      單位 mm，畫布 1 格（20 px）＝5 mm。圖層：PIPE_管徑、SYMBOL、TEXT、NOTE
      ===================================================================== */
   var K = 0.25;
+  /* AutoCAD 1～249 號色的 RGB；把畫面上的顏色換成最接近的色號（R12 沒有全彩） */
+  var ACI = "ff0000ffff0000ff0000ffff0000ffff00ffffffff808080c0c0c0ff0000ff7f7fa50000a552527f00007f3f3f4c00004c2626260000261313ff3f00ff9f7fa52900a567527f1f007f4f3f4c13004c2f26260900261713ff7f00ffbf7fa55200a57c527f3f007f5f3f4c26004c3926261300261c13ffbf00ffdf7fa57c00a591527f5f007f6f3f4c39004c4226261c00262113ffff00ffff7fa5a500a5a5527f7f007f7f3f4c4c004c4c26262600262613bfff00dfff7f7ca50091a5525f7f006f7f3f394c00424c261c26002126137fff00bfff7f52a5007ca5523f7f005f7f3f264c00394c261326001c26133fff009fff7f29a50067a5521f7f004f7f3f134c002f4c2609260017261300ff007fff7f00a50052a552007f003f7f3f004c00264c2600260013261300ff3f7fff9f00a52952a567007f1f3f7f4f004c13264c2f00260913581700ff7f7fffbf00a55252a57c007f3f3f7f5f004c26264c3900261313581c00ffbf7fffdf00a57c52a591007f5f3f7f6f004c39264c4200261c13585800ffff7fffff00a5a552a5a5007f7f3f7f7f004c4c264c4c00262613585800bfff7fdfff007ca55291a5005f7f3f6f7f00394c26427e001c26135858007fff7fbfff0052a5527ca5003f7f3f5f7f00264c26397e001326131c58003fff7f9fff0029a55267a5001f7f3f4f7f00134c262f7e0009261317580000ff7f7fff0000a55252a500007f3f3f7f00004c26267e0000261313583f00ff9f7fff2900a56752a51f007f4f3f7f13004c2f267e0900261713587f00ffbf7fff5200a57c52a53f007f5f3f7f26004c39267e1300261c1358bf00ffdf7fff7c00a59152a55f007f6f3f7f39004c42264c1c0026581358ff00ffff7fffa500a5a552a57f007f7f3f7f4c004c4c264c260026581358ff00bfff7fdfa5007ca552917f005f7f3f6f4c00394c264226001c581358ff007fff7fbfa50052a5527c7f003f7f3f5f4c00264c263926001358131cff003fff7f9fa50029a552677f001f7f3f4f4c00134c262f260009581317", acic = {};
+  function aci(c) {
+    if (acic[c] != null) return acic[c]; var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); if (!m) return 7; var R = +m[1], G = +m[2], B = +m[3], mx = Math.max(R, G, B), mn = Math.min(R, G, B), best = 7, bd = 1e9;
+    if (mx - mn < 24) best = mx < 100 || mn > 225 ? 7 : 8;   /* 黑白用 7 號：白底顯示黑、黑底顯示白 */
+    else for (var i = 1; i < 250; i++) { if (i > 6 && i < 10) continue; var v = parseInt(ACI.substr((i - 1) * 6, 6), 16), dr = R - (v >> 16), dg = G - (v >> 8 & 255), db = B - (v & 255), d = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (d < bd) { bd = d; best = i; } }
+    return acic[c] = best;
+  }
   function num(v) { return (Math.round(v * 1e4) / 1e4).toString(); }
   function uni(s) { return String(s).replace(/[\r\n]+/g, " ").split("").map(function (ch) { var c = ch.charCodeAt(0); return ch === "φ" ? "%%c" : c > 126 ? "\\U+" + ("000" + c.toString(16).toUpperCase()).slice(-4) : ch; }).join(""); }
   /* SVG path → 折線（曲線取樣） */
@@ -42,33 +50,49 @@
   function buildDXF() {
     try { if (window.__upr133) window.__upr133(); } catch (e) {}
     var root = $("drawing"), bb = contentBBox(); if (!root || !bb) return null;
-    var base = root.getScreenCTM().inverse(), H = bb.y + bb.h, ents = [], layers = { "0": 7, SYMBOL: 7, TEXT: 5, NOTE: 8 }, cnt = { line: 0, poly: 0, circle: 0, text: 0 };
+    var base = root.getScreenCTM().inverse(), H = bb.y + bb.h, ents = [], layers = { "0": 7, SYMBOL: 7, TEXT: 7, NOTE: 7 }, cnt = { line: 0, poly: 0, circle: 0, text: 0 };
     var COL = { "4": 1, "6": 6, "8": 30, "10": 3, "12": 5 }, wm = {}; state.wires.forEach(function (w) { wm[w.id] = w; });
     function layer(el) {
       var w = el.closest("[data-wire]"); if (w) { var d = (wm[w.getAttribute("data-wire")] || {}).dia || "", m = /(\d+)/.exec(d), L = "PIPE" + (/真空/.test(d) ? "_VAC" : "") + (m ? "_" + m[1] : ""); layers[L] = m ? COL[m[1]] || 7 : 7; return L; }
       return el.closest("[data-comp]") ? "SYMBOL" : "NOTE";
     }
+    var cc = 256;   /* 目前物件的顏色；256＝依圖層 */
     function g(a) { ents.push(a.join("\n")); }
+    function colr(L, c) { var w = /^PIPE/.test(L), n = aci(c); return n === (layers[L] || 7) ? 256 : n; }
     function P(M, x, y) { var a = M.a * x + M.c * y + M.e, b = M.b * x + M.d * y + M.f; return [num((a - bb.x) * K), num((H - b) * K)]; }
     function poly(L, lt, pts, closed) {
-      if (pts.length === 2 && !closed) { if (pts[0][0] === pts[1][0] && pts[0][1] === pts[1][1]) return; g([0, "LINE", 8, L, 6, lt, 10, pts[0][0], 20, pts[0][1], 30, 0, 11, pts[1][0], 21, pts[1][1], 31, 0]); cnt.line++; return; }
-      var o = [0, "POLYLINE", 8, L, 6, lt, 66, 1, 10, 0, 20, 0, 30, 0, 70, closed ? 1 : 0]; pts.forEach(function (p) { o.push(0, "VERTEX", 8, L, 10, p[0], 20, p[1], 30, 0); }); o.push(0, "SEQEND", 8, L); g(o); cnt.poly++;
+      if (pts.length === 2 && !closed) { if (pts[0][0] === pts[1][0] && pts[0][1] === pts[1][1]) return; g([0, "LINE", 8, L, 62, cc, 6, lt, 10, pts[0][0], 20, pts[0][1], 30, 0, 11, pts[1][0], 21, pts[1][1], 31, 0]); cnt.line++; return; }
+      var o = [0, "POLYLINE", 8, L, 62, cc, 6, lt, 66, 1, 10, 0, 20, 0, 30, 0, 70, closed ? 1 : 0]; pts.forEach(function (p) { o.push(0, "VERTEX", 8, L, 10, p[0], 20, p[1], 30, 0); }); o.push(0, "SEQEND", 8, L); g(o); cnt.poly++;
     }
+    /* 實心：三角形拼成（SOLID），箭頭、實心點才不會變成空心 */
+    function fill(L, p) { for (var i = 1; i + 1 < p.length; i++) { var a = p[0], b = p[i], c = p[i + 1]; g([0, "SOLID", 8, L, 62, cc, 10, a[0], 20, a[1], 30, 0, 11, b[0], 21, b[1], 31, 0, 12, c[0], 22, c[1], 32, 0, 13, c[0], 23, c[1], 33, 0]); cnt.solid = (cnt.solid || 0) + 1; } }
+    function convex(p) { var sg = 0; for (var i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-6) continue; if (sg && z * sg < 0) return false; sg = z; } return !!sg; }
+    function dark(c, op) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return !!m && op > .5 && Math.min(+m[1], +m[2], +m[3]) < 170; }
     function hidden(e) { for (var p = e; p && p !== root.parentNode; p = p.parentNode) { var s = getComputedStyle(p); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return true; } return false; }
     [].forEach.call(root.querySelectorAll("line,rect,circle,ellipse,path,polyline,polygon,text"), function (e) {
       if (e.closest("[data-port],defs,.nb150,[data-simov]")) return;
       var s = getComputedStyle(e), tag = e.tagName.toLowerCase(), st = s.stroke, fl = s.fill, no = function (c) { return !c || c === "none" || c === "transparent" || /rgba\([^)]*,\s*0\)$/.test(c); };
       if (tag !== "text" && no(st) && (no(fl) || /^rgb\(255, 255, 255\)$/.test(fl))) return; if (/^rgb\(255, 255, 255\)$/.test(st) && tag !== "text" || (+s.strokeOpacity === 0 && no(fl)) || hidden(e)) return;
       var M = base.multiply(e.getScreenCTM()), L = layer(e), lt = s.strokeDasharray && s.strokeDasharray !== "none" ? "DASHED" : "CONTINUOUS", at = function (k) { return parseFloat(e.getAttribute(k)) || 0; }, sc = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
+      var wo = e.closest("[data-wire]"), wd = wo && wm[wo.getAttribute("data-wire")], ink = tag === "text" || no(st) ? fl : st; cc = wd && !wd.color && !wd.hose ? 256 : colr(tag === "text" ? "0" : L, ink);
+      var solid = tag !== "text" && !no(fl) && dark(fl, +s.fillOpacity), F = function (p, c) { if (solid && p.length > 2 && convex(p)) fill(L, p); poly(L, lt, p, c); };
       if (tag === "line") poly(L, lt, [P(M, at("x1"), at("y1")), P(M, at("x2"), at("y2"))]);
-      else if (tag === "rect") { var x = at("x"), y = at("y"), w = at("width"), h = at("height"); if (w && h) poly(L, lt, [P(M, x, y), P(M, x + w, y), P(M, x + w, y + h), P(M, x, y + h)], true); }
-      else if (tag === "circle") { var c = P(M, at("cx"), at("cy")); g([0, "CIRCLE", 8, L, 6, lt, 10, c[0], 20, c[1], 30, 0, 40, num(at("r") * sc * K)]); cnt.circle++; }
-      else if (tag === "ellipse") { var ps = []; for (var a = 0; a < 24; a++) ps.push(P(M, at("cx") + at("rx") * Math.cos(a * Math.PI / 12), at("cy") + at("ry") * Math.sin(a * Math.PI / 12))); poly(L, lt, ps, true); }
-      else if (tag === "polyline" || tag === "polygon") { var v = (e.getAttribute("points") || "").match(/-?[\d.]+/g) || [], q = []; for (var i = 0; i + 1 < v.length; i += 2) q.push(P(M, +v[i], +v[i + 1])); if (q.length > 1) poly(L, lt, q, tag === "polygon"); }
-      else if (tag === "path") pathPolys(e.getAttribute("d")).forEach(function (o) { poly(L, lt, o.p.map(function (p) { return P(M, p[0], p[1]); }), o.c); });
+      else if (tag === "rect") { var x = at("x"), y = at("y"), w = at("width"), h = at("height"); if (w && h) {
+        var rx = Math.min(w / 2, at("rx") || at("ry")), ry = Math.min(h / 2, at("ry") || at("rx")), q0 = [];
+        if (rx > .5) [[x + w - rx, y + ry, -90], [x + w - rx, y + h - ry, 0], [x + rx, y + h - ry, 90], [x + rx, y + ry, 180]].forEach(function (k) { for (var j = 0; j <= 6; j++) { var an = (k[2] + j * 15) * Math.PI / 180; q0.push(P(M, k[0] + rx * Math.cos(an), k[1] + ry * Math.sin(an))); } });
+        else q0 = [P(M, x, y), P(M, x + w, y), P(M, x + w, y + h), P(M, x, y + h)]; F(q0, true); } }
+      else if (tag === "circle") { var c = P(M, at("cx"), at("cy")); if (solid) { var pc = []; for (var b0 = 0; b0 < 16; b0++) pc.push(P(M, at("cx") + at("r") * Math.cos(b0 * Math.PI / 8), at("cy") + at("r") * Math.sin(b0 * Math.PI / 8))); fill(L, pc); } g([0, "CIRCLE", 8, L, 62, cc, 6, lt, 10, c[0], 20, c[1], 30, 0, 40, num(at("r") * sc * K)]); cnt.circle++; }
+      else if (tag === "ellipse") { var ps = []; for (var a = 0; a < 24; a++) ps.push(P(M, at("cx") + at("rx") * Math.cos(a * Math.PI / 12), at("cy") + at("ry") * Math.sin(a * Math.PI / 12))); F(ps, true); }
+      else if (tag === "polyline" || tag === "polygon") { var v = (e.getAttribute("points") || "").match(/-?[\d.]+/g) || [], q = []; for (var i = 0; i + 1 < v.length; i += 2) q.push(P(M, +v[i], +v[i + 1])); if (q.length > 1) F(q, tag === "polygon"); }
+      else if (tag === "path") pathPolys(e.getAttribute("d")).forEach(function (o) { F(o.p.map(function (p) { return P(M, p[0], p[1]); }), o.c); });
       else if (tag === "text") {
         if (no(fl)) return; var sp = e.querySelectorAll("tspan"), list = sp.length ? [].slice.call(sp) : [e];
-        list.forEach(function (t) { var tx = (t.textContent || "").trim(); if (!tx) return; var p0; try { p0 = t.getStartPositionOfChar(0); } catch (er) { return; } var len = 0; try { len = t.getComputedTextLength(); } catch (er) {} var fs = parseFloat(getComputedStyle(t).fontSize) || 12, an = getComputedStyle(t).textAnchor, pp = P(M, p0.x + (an === "middle" ? len / 2 : an === "end" ? len : 0), p0.y), hj = an === "middle" ? 1 : an === "end" ? 2 : 0, o = [0, "TEXT", 8, L === "NOTE" ? "NOTE" : "TEXT", 10, pp[0], 20, pp[1], 30, 0, 40, num(fs * sc * K * .72), 1, uni(tx), 50, num(-Math.atan2(M.b, M.a) * 180 / Math.PI), 7, "CJK"]; if (hj) o.push(72, hj, 11, pp[0], 21, pp[1], 31, 0); g(o); cnt.text++; });
+        /* 給左下起點＋「布滿」終點：會重算對齊的 CAD 字寬和畫面一致；不重算的看圖軟體從起點開始寫，也不會跑掉 */
+        list.forEach(function (t) {
+          var raw = t.textContent || "", tx = raw.trim(); if (!tx) return; var i0 = raw.search(/\S/), i1 = i0 + tx.length - 1, p0, p1; try { p0 = t.getStartPositionOfChar(i0); p1 = t.getEndPositionOfChar(i1); } catch (er) { return; }
+          var fs = parseFloat(getComputedStyle(t).fontSize) || 12, A = P(M, p0.x, p0.y), B = P(M, p1.x, p1.y), ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI, tw = wd && !wd.color && !wd.hose;
+          g([0, "TEXT", 8, tw ? L : L === "NOTE" ? "NOTE" : "TEXT", 62, tw ? 256 : cc, 10, A[0], 20, A[1], 30, 0, 40, num(fs * sc * K * .72), 1, uni(tx), 50, num(ang), 7, "CJK", 72, 5, 11, B[0], 21, B[1], 31, 0]); cnt.text++;
+        });
       }
     });
     var W = num(bb.w * K), T = num(bb.h * K), nm = (state.meta.name || "未命名迴路") + (state.meta.ver ? "　版本 " + state.meta.ver : "") + (state.meta.date ? "　" + state.meta.date : "");
