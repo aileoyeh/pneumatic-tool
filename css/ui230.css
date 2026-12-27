@@ -1,0 +1,146 @@
+/* ===== v2.3.0 介面。蓋在 ui.css 上面。
+   原則：架構位置不變；常用的顯眼、少用的退後；一種主色（藍）代表「可以按／選取中」，綠色只給「動作模擬」，橘紅只給警告與錯誤。 ===== */
+:root{--top:#22303D;--topline:#33475A;--tb:44px;--tbar:58px;--chrome:#F1F3F5;--panel:#fff;--line:#D5DAE0;--line2:#E7EAEE;--sub:#56616D;--mut:#56616D;--hov:#EAEEF2;--accs:#E3EEF9;--bg:#F1F3F5;--r:6px;--lw:276px;--rw:292px;--go:#1F7A3D;--goh:#186332;
+  --sh:0 6px 20px rgba(24,36,48,.16),0 1px 3px rgba(24,36,48,.12)}
+body{background:var(--chrome)}
+/* 按鈕、欄位 */
+.btn,.btn.pri,.dlgbtn .btn,.dlgbox .btn{border-color:#C3CAD2;border-radius:var(--r);min-height:30px;padding:4px 12px;font-size:13px}
+.btn:hover{background:#F2F5F8;border-color:#A9B3BE}
+.btn.pri,.dlgbtn .btn.pri{font-weight:600}
+input[type=text],input[type=number],input[type=date],input[type=search],select,textarea,.dlgin,#pal-q,#lib-q{border-color:#C3CAD2;border-radius:var(--r);font-size:13px;padding:5px 9px;min-height:30px}
+input:hover,select:hover,textarea:hover{border-color:#98A4B1}
+input[type=checkbox],input[type=radio],input[type=range]{min-height:0}
+#pal-q,#lib-q{height:34px}
+
+/* 頂列 */
+.topbar{background:var(--top);color:#fff;border-bottom:0;padding:0 8px 0 14px;gap:14px}
+.topbar .apptitle{color:#fff;font-size:14px;margin-right:12px}
+.topbar .apptitle .ver{color:#A9B8C6!important}
+.topbar .tbtn{color:#E4EAF0;padding:0 11px}
+.topbar .tbtn:hover,.topbar .tbtn[aria-expanded=true]{background:var(--topline);color:#fff}
+.tbtn .i-pl,.tbtn .i-pr{border-color:#C9D4DE;border-radius:2px}.tbtn .i-pl::after,.tbtn .i-pr::after{background:#C9D4DE}
+.topbar #b-t2d{align-self:center;height:30px;margin-left:8px;padding:0 14px;border-radius:var(--r);background:#2F7FCB;color:#fff;font-weight:600}
+.topbar #b-t2d:hover{background:#4390DB}
+.docname{height:30px;color:#fff!important;border-radius:var(--r)!important;font-size:14px!important}
+.docname:hover{border-color:#5B7186!important}.docname:focus{color:var(--ink)!important}
+.docname::placeholder{color:#A9B8C6}
+.topbar .tab{color:#C9D4DE;padding:0 15px;font-size:13.5px;margin-top:6px;border-radius:var(--r) var(--r) 0 0}
+.topbar .tab:hover{color:#fff;background:var(--topline)}
+.topbar .tab.on{background:#fff;color:var(--ink);box-shadow:none;margin-bottom:0}
+.topbar button:focus-visible{outline-color:#9CCBFA!important}
+.dd,#cmenu138,#bdm138,#palmenu{border-color:var(--line)!important;border-radius:8px!important;box-shadow:var(--sh)!important;padding:6px!important}
+.dd .ddi{border-radius:4px;padding:7px 12px 7px 26px}
+#cmenu138 button,#bdm138 button{border-radius:4px;padding:7px 12px}
+
+/* 工具列：圖示在上、文字在下；右側是檢查與模擬 */
+#pg-draw .toolbar{background:#fff;padding:0 10px;height:var(--tbar);box-sizing:border-box;flex-wrap:nowrap;align-items:center;box-shadow:0 1px 3px rgba(24,36,48,.05);position:relative;z-index:5}
+.toolbar .grp130~.grp130,.toolbar #b-ovl{margin-left:8px;padding-left:8px}
+#pg-draw .toolbar .btn,.toolbar .grp130 .btn{flex-direction:column;justify-content:center;gap:3px;height:48px;min-width:46px;padding:0 6px;border-radius:var(--r);font-size:12px;line-height:1.1}
+#pg-draw .toolbar .btn .ic138{width:20px;height:20px}
+#pg-draw .toolbar .btn .lb138{white-space:nowrap}
+#pg-draw .toolbar .btn:hover{background:var(--hov)}
+#pg-draw .toolbar .btn.on,#pg-draw .toolbar .btn.active{border-color:transparent;font-weight:600}
+#pg-draw .toolbar .btn.on .ic138{color:var(--acc)}
+#pg-draw .toolbar #b-ovl{border-left:0;margin-left:8px;padding:0 6px;border-radius:var(--r)}
+#pg-draw .toolbar .btn:disabled,#pg-draw .toolbar .btn.off230{opacity:.38}
+.toolbar .dia170{flex-direction:column;align-items:flex-start;gap:1px;font-size:11.5px;line-height:1.1;margin:0 0 0 6px}
+.toolbar .dia170 select{height:27px;min-height:0;padding:0 6px;border-radius:4px;border-color:#C3CAD2;min-width:68px}
+#act230{margin-left:auto;display:flex;align-items:center;gap:8px;padding-left:12px}
+#pg-draw .toolbar #act230 .btn{flex-direction:row;height:38px;padding:0 14px;gap:7px;font-size:13.5px;font-weight:600;border:1px solid #C3CAD2;background:#fff}
+#pg-draw .toolbar #act230 .btn:hover{background:#F2F5F8}
+#pg-draw .toolbar #act230 #b-sim{background:var(--go)!important;border-color:var(--go)!important;color:#fff!important;font-weight:600!important}
+#pg-draw .toolbar #act230 #b-sim:hover{background:var(--goh)!important}
+#pg-draw .toolbar #act230 #b-sim .ic138{fill:#fff;color:#fff}
+#pg-draw .toolbar #act230 #b-sim.on{background:#A92F27!important;border-color:#A92F27!important}
+.drcb{border-radius:9px;min-width:18px;height:18px;line-height:18px;padding:0 5px;font-size:11.5px;text-align:center;box-sizing:border-box}
+@media (max-width:1200px){#pg-draw .toolbar [id^=b-ann-] .lb138,#pg-draw .toolbar #b-group .lb138{display:none!important}#pg-draw .toolbar [id^=b-ann-],#pg-draw .toolbar #b-group{min-width:34px}}
+@media (max-width:1140px){#pg-draw .toolbar .btn .lb138{display:none!important}#pg-draw .toolbar .btn{min-width:36px}#pg-draw .toolbar #act230 .btn .lb138{display:inline!important}}
+
+/* 左側元件庫 */
+.ltabs{background:#fff;padding:8px 8px 0;gap:4px;border-bottom:0}
+.ltab{height:34px;border:0;border-radius:var(--r);font-size:13.5px;background:var(--chrome)}
+.ltab:hover{background:var(--hov)}
+.ltab.on{background:var(--accs);color:#123F6B;box-shadow:none}
+.pcat,.libcat{background:#fff;border:0;border-top:1px solid var(--line2);padding:10px 10px 5px;font-size:13px}
+#palette>.pcat:first-child{border-top:0}
+.fold170:hover{color:var(--acc)}
+.pal{gap:4px;padding:0 8px 8px}
+.pi{border-radius:var(--r);padding:7px 2px 5px;border-color:transparent}
+.pi:hover{background:var(--accs);border-color:#9DBFE0}
+.pi:active{background:#D3E4F5}
+.pi svg{height:40px}.pi .nm{font-size:12px}
+.chips{border:0;gap:4px;background:none}
+.chip,.chip.on{border-radius:var(--r);background:var(--chrome);padding:5px 9px;font-size:12.5px}
+.chip:hover{background:var(--hov)}.chip.on{background:var(--accs)}
+.libguide{border-radius:var(--r)}
+.libit{padding:8px 10px}.libit:hover{background:var(--accs)}.libit .th{border-radius:4px}
+.libit .nm{font-size:13px}.libit .ds{font-size:12px}
+
+/* 右側屬性 */
+.ihead{background:#fff;height:44px;border-bottom:1px solid var(--line2)}.ihead b{font-size:14.5px}
+.ihead .x{border-radius:var(--r);width:30px;height:30px}.ihead .x:hover{background:var(--hov)}
+#side-r label.f{font-size:12.5px;margin:9px 0 3px}
+.propbox{display:flex;flex-direction:column}.propbox>*{flex:none}
+.propbox .sec230{order:40;margin:16px 0 0;padding-top:10px;border-top:1px solid var(--line2);font-size:13px;font-weight:600;color:var(--ink)}
+.propbox .note{font-size:12px;line-height:1.55}
+.m160c button{border-radius:3px}
+#insp-mod .mprev{border-radius:var(--r)}
+.nt150 textarea,.nt150 .ntdrop{border-radius:var(--r)}
+
+/* 畫布與起手 */
+#start138 .start170{width:min(520px,92%);border-radius:10px;border-color:var(--line);box-shadow:var(--sh);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;box-sizing:border-box}
+#start138 .start170 .h230{grid-column:1/-1;font-size:17px;font-weight:700;color:var(--ink)}
+#start138 .start170 button,#start138 .start170 button:last-child{display:grid;grid-template-columns:34px 1fr;column-gap:12px;row-gap:2px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:14px 12px}
+#start138 .start170 button:hover{border-color:var(--acc)}
+#start138 .start170 svg{grid-row:1/3;width:32px;height:32px;color:var(--acc)}
+#start138 .start170 b{font-size:14px;align-self:end}#start138 .start170 span{font-size:12.5px;align-self:start;line-height:1.35}
+#start138 .start170 .t230{grid-column:1/-1;font-size:13px;color:var(--sub);line-height:1.5}
+@media (max-width:560px){#start138 .start170{grid-template-columns:1fr;padding:12px}}
+
+/* 選取後的小工具列 */
+#sb230{position:absolute;z-index:6;display:none;align-items:center;gap:2px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--sh);white-space:nowrap}
+#sb230.on{display:flex}
+#sb230 button{border:0;background:none;height:32px;min-width:32px;padding:0 9px;border-radius:var(--r);font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+#sb230 button:hover{background:var(--hov)}#sb230 button.on{background:var(--accs);color:#123F6B;font-weight:600}
+#sb230 .dg:hover{background:#FBE9E7;color:#A92F27}#sb230 i{width:1px;height:20px;background:var(--line);margin:0 3px}#sb230 span{font-size:12.5px;color:var(--sub);padding:0 4px 0 8px}
+
+/* 模擬 */
+@media (min-width:1101px){body.sim138 #simpanel{top:calc(var(--tb) + var(--tbar))!important;bottom:27px!important;padding:14px 16px!important}}
+#simpanel h4{font-size:13.5px;border-bottom:0;margin-top:18px;padding-top:12px;border-top:1px solid var(--line2)}
+#simpanel h4.first230{border-top:0;margin-top:6px;padding-top:4px}
+#simpanel .btnrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#simpanel .btnrow .btn{margin:0;padding:4px 9px}#simpanel .btnrow select{width:auto;margin:0;padding:4px 4px}#simpanel #phys180{border-top:0;margin-top:0;padding-top:0}#simpanel #b-auto129,#simpanel #b-cut130{border-radius:var(--r)!important;min-height:30px}
+#pg-draw .toolbar #act230 #b-sim.on .ic138{display:none}#pg-draw .toolbar #act230 #b-sim.on::before{content:"";width:11px;height:11px;background:#fff;border-radius:2px}
+.pmore190{border-radius:var(--r)!important}
+#simpanel #sim-run{background:var(--go);border-color:var(--go);min-width:88px;min-height:34px;font-size:14px}#simpanel #sim-run:hover{background:var(--goh)}
+#simpanel details{font-size:12.5px;color:var(--sub);margin:6px 0}#simpanel summary{cursor:pointer;color:var(--acc)}
+#simpanel .sv{padding:3px 0}#simpanel .bar,#simpanel .bar i{border-radius:4px}
+#sim-msg{border-radius:var(--r)}
+#drc134{top:calc(var(--tb) + var(--tbar) + 8px);border-radius:8px;border-color:var(--line);box-shadow:var(--sh);overflow:auto}
+#drc134 .hd{background:#fff}
+
+/* 狀態列、訊息、對話框 */
+#pg-draw.wrap{grid-template-rows:auto minmax(0,1fr) 27px}
+.statusbar{background:#fff}#pg-draw .statusbar .hint,#data-src,#st-xy170,#zoom138 #zl{line-height:26px}#zoom138 .btn{height:26px}
+.t138,#v127toast,#cpb136{border-radius:8px!important;padding:9px 16px!important;font-size:13px!important;background:var(--top)!important;box-shadow:var(--sh)!important}
+.mbox,.dlgbox,#keys134 .bx,#tourov>div,#simtour{border-radius:10px!important;border-color:var(--line)!important;box-shadow:var(--sh)!important}
+#simtour>div{border-radius:0!important;box-shadow:none!important;border:0}
+.dlgbox{padding:20px}.t2d .dlgbox{padding:0}
+.modal,.dlg138{background:rgba(24,36,48,.42)}
+
+/* 表格頁 */
+#pg-bom,#pg-air,#pg-io{background:var(--chrome);padding:16px;box-sizing:border-box}
+.card{border:1px solid var(--line);border-radius:10px;margin:0 0 14px;padding:16px 18px 18px;overflow-x:auto}
+.card h3{font-size:16px;margin-bottom:10px}
+table.t th,table.t td{border-color:var(--line2);padding:5px 9px;font-size:13px}
+table.t th,table.bt135 th{background:#F1F3F5!important}
+table.t tr:hover td{background:#F3F8FD}
+#sum230{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 12px;font-size:13.5px}
+#sum230 b{font-variant-numeric:tabular-nums}#sum230 .p{width:160px;height:8px;border-radius:4px;background:#E3E7EC;overflow:hidden}#sum230 .p i{display:block;height:100%;background:var(--acc)}
+#bomwrap.miss230 tr.ok230{display:none}
+.metric .v{font-size:22px}
+
+@media (max-width:900px){.topbar .tab{padding:0 10px}.topbar #b-t2d{margin-left:2px;padding:0 10px}}
+@media (max-width:760px){:root{--tbar:50px}#pg-draw .toolbar{overflow-x:auto;padding:0 6px}#pg-draw .toolbar .btn,.toolbar .grp130 .btn{min-width:40px;height:42px}#act230{position:sticky;right:-6px;margin-left:8px;padding:0 6px 0 8px;background:#fff;gap:6px;box-shadow:-6px 0 8px -4px rgba(24,36,48,.18)}#pg-draw .toolbar #act230 .btn{padding:0 9px;min-width:0}#pg-draw .toolbar #act230 #b-drc .lb138{display:none!important}#pg-bom,#pg-air,#pg-io{padding:8px}.toolbar .dia170{display:none}}
+@media (prefers-reduced-motion:no-preference){.pi,#pg-draw .toolbar .btn,#start138 .start170 button{transition:background .12s,border-color .12s}}
+@media print{#sb230,#sum230{display:none!important}#pg-bom,#pg-air,#pg-io{padding:0;background:#fff}.card{border:0}}
+@media (max-width:520px){.topbar{padding:0 4px;gap:2px}.topbar .tbtn{padding:0 7px}.topbar #b-t2d{margin-left:0;padding:0 8px;font-size:12.5px}.topbar .tabs .tab{padding:0 6px!important}.topbar .tb-r{gap:0}}
