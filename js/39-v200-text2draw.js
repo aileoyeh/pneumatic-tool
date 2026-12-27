@@ -97,84 +97,14 @@
   /* =====================================================================
      3. 內建規則：看懂常見說法（離線可用）
      ===================================================================== */
-  var CN = { "一": 1, "二": 2, "兩": 2, "雙": 2, "三": 3, "四": 4, "五": 5, "六": 6 };
-  function has(s, re) { return re.test(s); }
-  /* [關鍵字, 類別]；長的先比 */
-  var KW = [
-    [/真空吸盤|吸盤|吸嘴|真空吸[取附]?|吸取|吸附|真空/g, "pad"], [/三爪夾爪|三爪|角度夾爪|氣動夾爪|夾爪|夾子|夾取|抓取|抓料/g, "grip"],
-    [/翻轉|旋轉缸|旋轉|擺動缸|擺動|轉向/g, "rot"], [/分料|一次放一個|單件分離/g, "sep"], [/擋停|擋料|阻擋|止動|擋塊/g, "stop"], [/頂升/g, "lift"], [/定位銷|插銷/g, "pin"],
-    [/夾緊|壓緊|夾持|夾住治具|治具固定/g, "clamp"], [/壓入|壓合|鉚合|沖壓|壓裝/g, "press"], [/點膠|推膠|塗膠/g, "glue"], [/吹氣|吹屑|吹塵|清潔吹/g, "blow"],
-    [/升降|上下|垂直|[zZ]\s*軸|下壓|舉升/g, "z"], [/橫移|水平|移載|[xXyY]\s*軸|滑台|無桿缸|推料|推出|推送|退料|推桿|導桿缸|單動缸|搬移/g, "h"], [/雙手/g, "two"], [/氣缸|汽缸|缸/g, "cyl"]
-  ];
-  function cnt(s) { var m = /(\d+|[一二兩雙三四五六])\s*(?:支|個|顆|組|隻|點)\s*(?:水平|垂直|真空|小|大|的)*\s*$/.exec(s) || /([二兩雙三四五六])\s*$/.exec(s); return m ? CN[m[1]] || Math.max(1, Math.min(8, +m[1])) : 1;   /* 沒有量詞的數字是尺寸，不是數量 */ }
-  function pick(k, s, w, n) {   /* 類別、所在句子 → 模組與名稱 */
-    var keep = has(s, /不(?:能|可|會|要)?.{0,2}(?:掉|落|鬆)|防落|防墜|防掉|保持|保壓/), offstay = has(s, /(?:斷電|停電|沒電).{0,6}(?:不動|不能動|停住|保持|不(?:能|可|會|要)?.{0,2}(?:掉|落|鬆))/), mid = has(s, /中間.{0,4}停|中途.{0,4}停|任意位置|停在中間|多段高度|寸動/), soft = has(s, /怕(?:壓|夾)|脆弱|易碎|輕夾|薄|玻璃/), save = has(s, /省氣/);
-    if (k === "pad") return [offstay ? "VA12" : n >= 3 ? (has(s, /落空|尺寸.{0,3}變|大小不/) ? "VA07" : "VA06") : n === 2 ? (save ? "VA15" : "VA05") : save ? "VA04" : has(s, /確認|到壓/) ? "VA02" : "VA03", "吸盤", 1];
-    if (k === "grip") return [has(w + s, /三爪/) ? "G06" : has(w + s, /角度|張角/) ? "G07" : soft && keep ? "G09" : soft ? "G05" : keep || offstay ? "G04" : "G01", "夾爪"];
-    if (k === "rot") return [mid ? "R04" : has(s, /(?:斷電|停電).{0,4}(?:回|復)/) ? "R02" : "R01", has(w, /翻/) ? "翻轉" : "旋轉"];
-    if (k === "sep") return ["T03", "分料", 1]; if (k === "stop") return [has(s, /放行/) ? "T02" : "T01", "擋停"]; if (k === "lift") return ["T04", "頂升"]; if (k === "pin") return ["T05", "定位銷"];
-    if (k === "clamp") return n === 2 || has(s, /兩點/) ? ["C09", "夾緊", 1] : [soft ? "C03" : keep || offstay ? "C02" : has(s, /確認|壓力開關/) ? "C10" : "C01", "夾緊"];
-    if (k === "press") return [has(s, /兩段|輕壓/) ? "C05" : "C06", has(w, /合/) ? "壓合" : "壓入"]; if (k === "glue") return [has(s, /壓力桶|點膠閥/) ? "B06" : has(s, /比例|穩定|精準/) ? "B05" : "B04", "點膠", 1]; if (k === "blow") return [has(s, /強力|脈衝/) ? "B03" : has(s, /輕|薄/) ? "B02" : "B01", "吹氣", 1];
-    if (k === "two") return ["X01", "壓缸", 1];
-    if (k === "z") return [has(s, /人員|人會|長時間/) ? "V06" : mid ? "V03" : has(s, /急停/) ? "V09" : offstay ? "V07" : has(s, /桿朝上|往上頂|舉升|舉起/) ? "V02" : "V01", has(w, /下壓/) ? "下壓" : has(w, /舉/) ? "舉升" : "Z 升降"];
-    /* 水平缸 */
-    var nm = has(w, /推/) ? "推料" : has(w, /退料/) ? "退料" : has(w, /[yY]/) ? "Y 橫移" : has(w, /橫移|移載|搬移|滑台|[xX]|無桿/) ? "X 橫移" : "推缸";
-    return [has(s, /(?:斷電|停電).{0,4}伸出/) ? "H23" : mid ? (has(s, /無桿/) ? "H10" : "H08") : has(s, /無桿|長行程/) ? "H11" : has(s, /單動/) ? "H16" : has(s, /滑台/) ? "H12" : has(s, /導桿/) ? "H13" : has(s, /手動/) ? "H22" : has(s, /一閥.{0,2}[兩雙二]缸|同步|同時動/) && n === 2 ? "H25" : has(s, /快速縮|快回|回程快/) ? "H04" : has(s, /快速|搶節拍|高速/) ? "H05" : save ? "H14" : offstay || /橫移/.test(nm) ? "H02" : "H01", nm, has(s, /一閥|同步|同時動/) && n === 2 ? 1 : 0];
-  }
-  function params(s, u) {
-    var m; if ((m = /(\d+(?:\.\d+)?)\s*(?:kg|公斤|KG|Kg)/.exec(s))) u.kg = +m[1]; else if ((m = /(\d+(?:\.\d+)?)\s*(?:g|公克|克)(?![a-z])/.exec(s))) u.kg = +m[1] / 1000;
-    if ((m = /(?:缸徑|φ|Φ|ø|直徑)\s*(\d+)/.exec(s))) u.bore = +m[1]; if ((m = /行程\s*(?:約|為|是)?\s*(\d+)/.exec(s)) || (m = /(\d+)\s*(?:mm|公釐|毫米)\s*行程/.exec(s))) u.stroke = +m[1]; if ((m = /(\d+(?:\.\d+)?)\s*秒/.exec(s))) u.t = +m[1];
-  }
-  function parseLocal(text) {
-    var T = String(text || "").replace(/汽缸/g, "氣缸").replace(/[（(]/g, "，").replace(/[)）]/g, "，"), sm = /(?:動作順序|動作流程|順序|流程|步驟|動作)\s*(?:是|為)?\s*[:：]\s*([\s\S]+)$/.exec(T), body = sm ? T.slice(0, sm.index) : T, st = sm ? sm[1] : "", U = [], tt = /^\s*([^，,。；;\n:：]{2,16})\s*[:：]\s*(?=\S)/.exec(body), all = body; if (tt) body = body.slice(tt[0].length);
-    /* 「取放」：沒寫細節時補成橫移＋升降＋吸盤或夾爪 */
-    body.split(/[。；;\n，,、]|然後|接著|再用|並用|以及|還有|搭配|再由/).forEach(function (s) {
-      if (!s.trim()) return; var hits = [];
-      KW.forEach(function (k) { k[0].lastIndex = 0; var m; while ((m = k[0].exec(s))) { var a = m.index, b = a + m[0].length; if (hits.some(function (h) { return a < h.b && b > h.a; })) continue; hits.push({ a: a, b: b, k: k[1], w: m[0] }); } });
-      hits.sort(function (p, q) { return p.a - q.a; }); var kd = {}; if (hits.some(function (h) { return h.k === "h" && h.w !== "水平"; })) hits = hits.filter(function (h) { return h.w !== "水平"; });
-      hits = hits.filter(function (h) { if (kd[h.k]) return false; kd[h.k] = 1; return true; });
-      /* 「垂直氣缸」「夾緊氣缸」：氣缸是補語，不另外算一支 */
-      var real = hits.filter(function (h) { return h.k !== "cyl"; }), L = real.length ? real : hits;
-      L.forEach(function (h, i) {
-        if (h.k === "press" && kd.two) return; if (h.k === "z" && L.some(function (q) { return /^(lift|press|clamp|two)$/.test(q.k); })) return; if (h.w === "水平" && L.length > 1) return;
-        var part = L.length === 1 ? s : s.slice(i ? L[i - 1].b : 0, i + 1 < L.length ? L[i + 1].a : s.length), n = cnt(s.slice(0, h.a)), p; if (n === 1) { var c = hits.filter(function (q) { return q.k === "cyl"; })[0]; if (c && L.length === 1) n = cnt(s.slice(0, c.a)); }
-        p = pick(h.k, part, h.w, n); var u = { m: p[0], name: p[1] }; params(part, u);
-        var prev = U[U.length - 1]; if (prev && prev.m === u.m && prev.name === u.name && n === 1 && L.length === 1 && !/另|又|再加/.test(s)) { params(s, prev); return; }
-        for (var q = 0; q < (p[2] ? 1 : n); q++) U.push(Object.assign({}, u));
-      });
-      if (!hits.length && U.length) {   /* 沒有新元件的補充句，當成上一個的條件 */
-        var P = U[U.length - 1]; params(s, P); var rk = { H: "h", V: "z", C: "clamp", G: "grip", R: "rot", VA: "pad" }[P.m.replace(/\d+$/, "")]; if (rk && /斷電|停電|掉|落|鬆|中間|中途|任意|怕|省氣|急停|人員/.test(s)) P.m = pick(rk, s, P.name, 1)[0];
-      }
-    });
-    if (/取放|pick/i.test(all)) { var fam = function (r) { return U.some(function (u) { return r.test(u.m); }); }; if (!fam(/^H/)) U.unshift({ m: "H12", name: "X 橫移" }); if (!fam(/^V\d/)) U.splice(1, 0, { m: "V01", name: "Z 升降" }); if (!fam(/^(VA|G)/)) U.push({ m: "VA03", name: "吸盤" }); }
-    if (!U.length && tt) { var o2 = parseLocal(tt[1] + "。" + T.slice(tt[0].length)); if (o2) o2.name = tt[1]; return o2; }
-    if (!U.length) return null;
-    var sup = /急停|殘壓|緩啟動|安全|LOTO|上鎖|完整氣源/i.test(all) || U.length >= 4 ? "full" : /膠|潔淨|無油/.test(all) || U.some(function (u) { return /^VA/.test(u.m); }) ? "clean" : "basic";
-    var o = normalize({ name: tt ? tt[1] : (/^\s*([^\s，,。:：]{2,14}(?:機|站|台|治具|設備))/.exec(all) || [])[1] || "", supply: sup, units: U, seq: "" });
-    if (/[三3]\s*[個顆支]?\s*(?:真空)?吸[盤嘴]/.test(all)) o.note.push("沒有剛好三個吸盤的模組，用四吸盤代替；不用的那個可以刪掉並塞住");
-    if (o.units.some(function (u) { return u.kg && !u.bore; })) o.note.push("有寫負載、沒寫缸徑的氣缸，會依 5 bar 自動選缸徑");
-    o.seq = seqLocal(st, o) || defSeq(o); return o;
-  }
+  /* 文字 → 規格：在 js/40-v210-nlu.js */
+  function parseLocal(t) { return window.__nlu210.parse(t); }
   /* 規格裡每個迴路實際的致動器代號 */
   function acts(o) {
     var c = compose(o), S = window.__sim, r = {}; c.comps.forEach(function (x) { if (!S.ACTS[x.type] || !x.props.tag) return; var i = +/^u(\d+)_/.exec(x.id)[1]; (r[i] = r[i] || []).push(x.props.tag); }); return r;
   }
   function find(o, re) { var A = acts(o); for (var i = 0; i < o.units.length; i++) if (re.test(o.units[i].m) && A[i]) return A[i].join("&"); return null; }
   function mv(n, d) { return n.split("&").map(function (x) { return x + d; }).join("&"); }
-  function seqLocal(s, o) {
-    if (!s) return ""; if (/[+＋]/.test(s)) return s.replace(/[。\n]/g, " ").trim();
-    var X = find(o, /^(H|X)/), Z = find(o, /^(V\d|T04|C0[56])/), G = find(o, /^(G|C)/), P = find(o, /^VA/), R = find(o, /^R/), D = find(o, /^T0[12]/), N = find(o, /^T05/), out = [];
-    s.split(/[。；;\n，,、→>]|然後|接著|再/).forEach(function (q) {
-      var m; if ((m = /(?:等|停)\D{0,3}(\d+(?:\.\d+)?)\s*秒/.exec(q))) { out.push("T" + m[1]); return; }
-      var a = null, d = null;
-      o.units.some(function (u, i) { if (q.indexOf(u.name.replace(/\s/g, "")) >= 0 || q.indexOf(u.name) >= 0) { a = (acts(o)[i] || []).join("&") || null; } return !!a; });
-      if (/放開|鬆開|破真空|放下工件|釋放|放料|放件|放置/.test(q)) { a = a || P || G; d = "-"; } else if (/吸/.test(q)) { a = P; d = "+"; } else if (/夾/.test(q)) { a = a || G; d = "+"; } else if (/轉回|旋轉回|翻回/.test(q)) { a = R; d = "-"; } else if (/轉/.test(q)) { a = R; d = "+"; }
-      else if (/下降|下壓|往下|頂升|頂起|壓下/.test(q)) { a = a || Z; d = "+"; } else if (/上升|往上|抬|頂升下|回升/.test(q)) { a = a || Z; d = "-"; } else if (/插銷|定位/.test(q)) { a = N || a; d = "+"; } else if (/放行/.test(q)) { a = D; d = "-"; } else if (/擋/.test(q)) { a = D; d = "+"; }
-      else if (/縮回|退回|後退|返回|回原|移回|回到|退/.test(q)) { a = a || X; d = "-"; } else if (/橫移|前進|推|伸出|移到|移動|送出/.test(q)) { a = a || X; d = "+"; }
-      if (a && d) out.push(mv(a, d));
-    });
-    return out.join(" ");
-  }
   function defSeq(o) {
     var A = acts(o), X = find(o, /^H/), Z = find(o, /^V\d/), E = find(o, /^(G|VA)/), all = []; Object.keys(A).forEach(function (i) { if (o.units[i].m === "T03") all = all.concat(A[i]); else all.push(A[i].join("&")); });
     if (X && Z && E && all.length === 3) return [mv(Z, "+"), mv(E, "+"), mv(Z, "-"), mv(X, "+"), mv(Z, "+"), mv(E, "-"), mv(Z, "-"), mv(X, "-")].join(" ");
@@ -225,12 +155,12 @@
     d.innerHTML = '<div class="dlgbox" role="dialog" aria-modal="true" aria-label="文字畫圖"><div class="th"><b>文字畫圖</b><button type="button" class="x" data-a="x" aria-label="關閉">×</button></div><div class="tb">' +
       '<textarea id="t2d-t" rows="4" placeholder="用平常講話的方式寫：有哪些機構、負載多重、斷電時要怎樣、動作順序。"></textarea><div class="ex"><span>範例</span>' + EX.map(function (t, i) { return '<button type="button" data-ex="' + i + '" title="' + esc(t) + '">' + esc(t.slice(0, 12)) + "…</button>"; }).join("") + "</div>" +
       (prev && state.comps.length ? '<label class="pv"><input type="checkbox" id="t2d-p"' + (ai ? " checked" : "") + '> 在目前這張圖上修改（例：再加一支夾爪）</label>' : "") +
-      '<div class="ac"><button type="button" class="btn pri" data-a="go">' + (ai ? "請 AI 看懂並列出迴路" : "看懂並列出迴路") + '</button><button type="button" class="btn" data-a="cp">改用其他 AI</button><span id="t2d-s" role="status"></span></div><div id="t2d-o"></div><div id="t2d-r"></div></div></div>';
-    document.body.appendChild(d); document.addEventListener("keydown", key, true); try { $("t2d-t").value = localStorage.getItem("pt200_text") || ""; } catch (e) {} $("t2d-t").focus();
+      '<div class="ac"><button type="button" class="btn pri" data-a="go">' + (ai ? "請 AI 看懂並列出迴路" : "看懂並列出迴路") + '</button>' + (window.claude ? "" : '<button type="button" class="btn" data-a="la" id="t2d-la"></button>') + '<button type="button" class="btn" data-a="cp">改用其他 AI</button><button type="button" class="btn" data-a="tm">自訂說法</button><span id="t2d-s" role="status"></span></div><div id="t2d-o"></div><div id="t2d-r"></div></div></div>';
+    document.body.appendChild(d); document.addEventListener("keydown", key, true); try { $("t2d-t").value = localStorage.getItem("pt200_text") || ""; } catch (e) {} $("t2d-t").focus(); if (window.__lai210) lab();
     d.addEventListener("click", function (e) {
       if (e.target === d) return close(); var b = e.target.closest("[data-a],[data-ex],[data-rm]"); if (!b) return; var a = b.getAttribute("data-a");
-      if (b.hasAttribute("data-ex")) { $("t2d-t").value = EX[+b.getAttribute("data-ex")]; $("t2d-t").focus(); } else if (b.hasAttribute("data-rm")) { spec.units.splice(+b.getAttribute("data-rm"), 1); if (!spec.units.length) { spec = null; $("t2d-r").innerHTML = ""; } else { spec.seq = defSeq(spec); review(); } }
-      else if (a === "x") close(); else if (a === "go") go(); else if (a === "cp") other(); else if (a === "pc") copyPrompt(); else if (a === "pr") { try { spec = fromAI(readJSON($("t2d-j").value)); $("t2d-o").innerHTML = ""; say(""); review(); } catch (er) { say(String(er), 1); } }
+      if (b.hasAttribute("data-ex")) { $("t2d-t").value = EX[+b.getAttribute("data-ex")]; $("t2d-t").focus(); } else if (b.hasAttribute("data-rm")) { spec.why = null; spec.units.splice(+b.getAttribute("data-rm"), 1); if (!spec.units.length) { spec = null; $("t2d-r").innerHTML = ""; } else { spec.seq = defSeq(spec); review(); } }
+      else if (a === "x") close(); else if (a === "go") go(); else if (a === "cp") other(); else if (a === "tm") terms(); else if (a === "ts") { try { localStorage.setItem("pt210_terms", $("t2d-tm").value); } catch (er) {} $("t2d-o").innerHTML = ""; say("已儲存，再按一次「看懂並列出迴路」就會套用"); } else if (a === "la") window.__lai210.panel($("t2d-o"), lab); else if (a === "use") { spec = d.__alt; d.__alt = null; $("t2d-o").innerHTML = ""; say("已改用 AI 的版本"); review(); } else if (a === "keep") { d.__alt = null; $("t2d-o").innerHTML = ""; say(""); } else if (a === "stop") { if (abort) abort.abort(); abort = null; say("已停止，保留內建規則的結果"); } else if (a === "pc") copyPrompt(); else if (a === "pr") { try { spec = fromAI(readJSON($("t2d-j").value)); $("t2d-o").innerHTML = ""; say(""); review(); } catch (er) { say(String(er), 1); } }
       else if (a === "add") { spec.units.push({ m: "H01", name: "" }); spec = Object.assign(normalize(spec), { note: spec.note }); spec.seq = defSeq(spec); review(); } else if (a === "dr") finish(false); else if (a === "sim") finish(true);
     });
     d.addEventListener("change", function (e) {
@@ -239,18 +169,36 @@
       var sq = spec.seq; spec = normalize(spec); spec.note = n0; if (k === "name" && old.length === 1) spec.seq = sq.split(old[0]).join((acts(spec)[+i] || [""])[0]); else if (k === "m") spec.seq = defSeq(spec); review();
     });
   }
+  function lab() { var b = $("t2d-la"); if (b) b.textContent = window.__lai210.cfg.on ? "本機 AI：開" : "本機 AI：關"; }
+  function terms() {
+    var t = ""; try { t = localStorage.getItem("pt210_terms") || ""; } catch (e) {}
+    $("t2d-o").innerHTML = '<div class="ot"><p>教它你們公司的用語，一行一個：<b>說法=迴路代號</b>。例如 <code>蓋章缸=V01</code>、<code>治具壓板=C10</code>。代號可在「模組庫」查。只存在這台電腦的這個瀏覽器。</p><textarea id="t2d-tm" rows="4"></textarea><button type="button" class="btn pri" data-a="ts">儲存</button></div>'; $("t2d-tm").value = t; $("t2d-tm").focus();
+  }
+  /* 本機 AI 複查：先用內建規則的結果，AI 看法不同才列出來讓人選 */
+  async function second(t, prev) {
+    var L = window.__lai210; if (!L || !L.cfg.on || window.claude || !spec) return; if (abort) abort.abort(); var ac = abort = new AbortController(), me = d, t0 = Date.now(), base0 = { name: spec.name, supply: spec.supply, units: spec.units, seq: spec.seq }, sig = JSON.stringify(base0);
+    var tm = setInterval(function () { if (d !== me || abort !== ac) return clearInterval(tm); say("可以先用下面的結果；本機 AI 複查中 " + Math.round((Date.now() - t0) / 1000) + " 秒"); }, 500);
+    try {
+      var N = window.__nlu210, o = await L.json(N.aiPrompt(t), ac.signal, N.aiSchema()); clearInterval(tm); if (d !== me || abort !== ac) return; abort = null; var s2 = N.fromAI(o, t), nm = function (s) { return s.units.map(function (u) { return u.m; }).sort().join(); };
+      if (!spec || JSON.stringify({ name: spec.name, supply: spec.supply, units: spec.units, seq: spec.seq }) !== sig) { say("你已經修改過內容，AI 的結果不套用"); return; }
+      if (s2 && prev) { s2 = normalize({ name: prev.name, supply: prev.supply, units: prev.units.concat(s2.units) }); s2.seq = defSeq(s2); }
+      if (!s2) { say("本機 AI 看不出機構，請看內建規則的結果"); return; }
+      if (nm(s2) === nm(spec)) { say("本機 AI 複查：看法相同"); return; }
+      d.__alt = s2; say("本機 AI 有不同看法"); $("t2d-o").innerHTML = '<div class="ot"><p><b>本機 AI 的版本</b>（AI 也會看錯，請自己判斷）</p><ul class="al">' + s2.units.map(function (u) { return "<li>" + esc(u.name) + "：" + u.m + " " + esc(mod(u.m).name) + "</li>"; }).join("") + '</ul><button type="button" class="btn pri" data-a="use">改用這個</button> <button type="button" class="btn" data-a="keep">維持下面的</button></div>';
+    } catch (e) { clearInterval(tm); if (d !== me || abort !== ac) return; abort = null; say("本機 AI 沒有回答（" + String((e && e.message) || e).slice(0, 60) + "），已用內建規則的結果", 1); }
+  }
   function say(t, bad) { var s = $("t2d-s"); if (s) { s.textContent = t; s.className = bad ? "bad" : ""; } }
   function text() { var t = $("t2d-t").value.trim(); try { localStorage.setItem("pt200_text", t); } catch (e) {} return t; }
   function base() { var p = $("t2d-p"); return p && p.checked ? state.meta.t2d : null; }
   async function go() {
-    var t = text(); if (!t) { say("請先寫說明，或點一個範例", 1); return; } if (abort) return;
+    var t = text(); if (!t) { say("請先寫說明，或點一個範例", 1); return; } if (abort) { if (ai) return; abort.abort(); abort = null; } d.__alt = null;
     $("t2d-r").innerHTML = ""; $("t2d-o").innerHTML = "";
     if (ai) {
       abort = new AbortController(); var me = d, sg = abort.signal; say("AI 正在看說明…"); d.querySelector("[data-a=go]").disabled = true;
       try { var o = await ai.json(prompt(t, base()), { signal: sg, modelTier: "default" }); if (d !== me) return; spec = fromAI(o); abort = null; d.querySelector("[data-a=go]").disabled = false; say(""); review(); return; }
       catch (e) { if (d !== me || sg.aborted) return; abort = null; d.querySelector("[data-a=go]").disabled = false; if (e && e.code === "not_granted") ai = null; say("AI 沒有回答成功，先用內建規則", 1); }
     }
-    local(t);
+    local(t); if (spec) second(t, base());
   }
   function local(t) {
     var o = null, b = base(); try { o = parseLocal(t); } catch (e) { say(String(e), 1); return; }
@@ -262,7 +210,7 @@
     var M = mods(), cats = window.MODLIB.cats;
     var opt = Object.keys(cats).filter(function (c) { return c !== "S" && c !== "M"; }).map(function (c) { return '<optgroup label="' + esc(cats[c]) + '">' + M.filter(function (m) { return m.cat === c; }).map(function (m) { return '<option value="' + m.id + '">' + m.id + " " + esc(m.name) + "</option>"; }).join("") + "</optgroup>"; }).join("");
     $("t2d-r").innerHTML = "<h4>我的理解，不對可以直接改</h4><div class=\"us\">" + spec.units.map(function (u, i) {
-      var m = mod(u.m); return '<div class="u"><input type="text" data-i="' + i + '" data-k="name" value="' + esc(u.name) + '" aria-label="名稱"><select data-i="' + i + '" data-k="m" aria-label="迴路">' + opt + '</select><label>負載 kg<input type="number" min="0" step="0.1" data-i="' + i + '" data-k="kg" value="' + (u.kg || "") + '"></label><label>缸徑<input type="number" min="0" data-i="' + i + '" data-k="bore" placeholder="' + (u.kg ? "自動" : "20") + '" value="' + (u.bore || "") + '"></label><label>行程<input type="number" min="0" data-i="' + i + '" data-k="stroke" placeholder="100" value="' + (u.stroke || "") + '"></label><button type="button" class="x" data-rm="' + i + '" aria-label="移除 ' + esc(u.name) + '">×</button><small>' + esc(m.sel || m.use) + (m.warn ? "　注意：" + esc(m.warn) : "") + "</small></div>";
+      var m = mod(u.m); return '<div class="u"><input type="text" data-i="' + i + '" data-k="name" value="' + esc(u.name) + '" aria-label="名稱"><select data-i="' + i + '" data-k="m" aria-label="迴路">' + opt + '</select><label>負載 kg<input type="number" min="0" step="0.1" data-i="' + i + '" data-k="kg" value="' + (u.kg || "") + '"></label><label>缸徑<input type="number" min="0" data-i="' + i + '" data-k="bore" placeholder="' + (u.kg ? "自動" : "20") + '" value="' + (u.bore || "") + '"></label><label>行程<input type="number" min="0" data-i="' + i + '" data-k="stroke" placeholder="100" value="' + (u.stroke || "") + '"></label><button type="button" class="x" data-rm="' + i + '" aria-label="移除 ' + esc(u.name) + '">×</button><small>' + esc(m.sel || m.use) + (m.warn ? "　注意：" + esc(m.warn) : "") + (spec.why && spec.why[i] && spec.why[i].length ? "<br>依據：" + spec.why[i].map(function (w) { return "「" + esc(w) + "」"; }).join("") : "") + "</small></div>";
     }).join("") + '</div><button type="button" class="btn" data-a="add">加一個迴路</button><div class="r2"><label>氣源<select id="t2d-sup">' + Object.keys(SUPN).map(function (k) { return '<option value="' + k + '"' + (k === spec.supply ? " selected" : "") + ">" + SUPN[k] + "</option>"; }).join("") + '</select></label><label>動作順序（＋伸出、夾、吸；－縮回、放）<input type="text" id="t2d-q" value="' + esc(spec.seq) + '"></label></div>' +
       (spec.note.length ? '<ul class="nt">' + spec.note.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>" : "") + '<div class="ac"><button type="button" class="btn pri" data-a="dr">' + (state.comps.length ? "畫出來（取代目前的圖）" : "畫出來") + '</button><button type="button" class="btn" data-a="sim">畫出來並播放動作</button></div>';
     [].forEach.call(d.querySelectorAll("select[data-k=m]"), function (s, i) { s.value = spec.units[i].m; });
@@ -273,6 +221,7 @@
     uiAlert("已畫好 " + spec.units.length + " 個迴路、" + r.comps + " 個元件。" + (r.drc.length ? "迴路檢查有 " + r.drc.length + " 項要看。" : "迴路檢查通過。") + r.msg, bad ? "err" : "");
     if (r.drc.length) { if (!$("drc134")) $("b-drc").click(); } else if (play && window.__sim.actList().length) { window.__sim.start(); setTimeout(function () { window.__sim.run("once"); }, 500); }
   }
+  (function () { var v6 = window.MODLIB.mods.filter(function (m) { return m.id === "V06"; })[0]; if (v6) v6.c.forEach(function (c) { if (c[0] === "A") c[7] = Object.assign({ lock: 1 }, c[7]); }); })();   /* 附鎖氣缸：迴路檢查不報會下滑 */
   /* 沒有內建 AI 的地方：複製指令去問任何 AI，再把答案貼回來 */
   function other() {
     $("t2d-o").innerHTML = '<div class="ot"><p>1. 按「複製指令」，貼到 Claude、ChatGPT 或 Gemini。指令裡已經包含你寫的說明和全部迴路清單。</p><button type="button" class="btn" data-a="pc">複製指令</button><p>2. 把 AI 的回答整段貼在這裡。</p><textarea id="t2d-j" rows="4" placeholder="{ &quot;units&quot;: … }"></textarea><button type="button" class="btn pri" data-a="pr">讀取回答</button></div>';
@@ -295,11 +244,11 @@
     window.claude.use("downloads").then(function (d2) { dl = d2; }).catch(function () {});
     window.print = function () { uiAlert("這個頁面不能直接列印，請先匯出 PNG 或 SVG，或用網站版列印"); };
   }
-  window.__t2d = { open: open, parse: parseLocal, compose: compose, normalize: normalize, fromAI: fromAI, prompt: prompt, readJSON: readJSON, draw: draw, defSeq: defSeq, mods: mods, setAI: function (s) { ai = s; } };
+  window.__t2d = { say: say, acts: acts, mv: mv, open: open, parse: parseLocal, compose: compose, normalize: normalize, fromAI: fromAI, prompt: prompt, readJSON: readJSON, draw: draw, defSeq: defSeq, mods: mods, setAI: function (s) { ai = s; } };
   var css = document.createElement("style");
   css.textContent = "#b-t2d{color:#1D66AD;font-weight:600;white-space:nowrap}.t2d .dlgbox{width:min(820px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:0}.t2d .th{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}.t2d .tb{padding:12px 14px;overflow:auto}.t2d .x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#5B636E;padding:4px 8px}" +
     ".t2d textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:8px;border:1px solid #B4B9C1;border-radius:2px;resize:vertical}.t2d .ex{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 8px;font-size:12px;color:#5B636E;align-items:center}.t2d .ex button{border:0;background:none;color:#1D66AD;cursor:pointer;padding:3px 0;font:inherit;text-decoration:underline}.t2d .pv{display:block;font-size:13px;margin-bottom:8px}.t2d .pv input{width:auto;margin:0 6px 0 0;vertical-align:-1px}" +
     ".t2d .ac{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.t2d .ac .btn{min-height:32px;padding:4px 14px}.t2d #t2d-s{font-size:12.5px;color:#5B636E}.t2d #t2d-s.bad{color:#C62828}.t2d h4{margin:16px 0 6px;font-size:13.5px}.t2d .u{display:grid;grid-template-columns:110px minmax(0,1fr) 92px 78px 78px 28px;gap:4px 6px;align-items:end;padding:7px 0;border-top:1px solid var(--line)}.t2d .u small{grid-column:1/-1;color:#5B636E;font-size:12px;line-height:1.5}.t2d .u input,.t2d .u select,.t2d .r2 input,.t2d .r2 select{width:100%;box-sizing:border-box;height:28px;margin:0;font-size:13px}.t2d .u label,.t2d .r2 label{font-size:11.5px;color:#5B636E;display:block}" +
-    ".t2d .us+.btn{margin-top:6px}.t2d .r2{display:grid;grid-template-columns:260px minmax(0,1fr);gap:10px;margin-top:10px}.t2d .nt{margin:10px 0 0;padding-left:18px;font-size:12.5px;color:#7A4B00;line-height:1.6}.t2d .ot{border:1px solid var(--line);padding:4px 12px 12px;margin-top:10px;font-size:13px}@media(max-width:700px){.t2d .u{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 28px}.t2d .u>input{grid-column:1/4}.t2d .u>select{grid-column:1/-1;grid-row:2}.t2d .u>.x{grid-column:4;grid-row:1}.t2d .r2{grid-template-columns:1fr}.t2d textarea,.t2d input,.t2d select{font-size:16px!important}}";
+    ".t2d .us+.btn{margin-top:6px}.t2d .r2{display:grid;grid-template-columns:260px minmax(0,1fr);gap:10px;margin-top:10px}.t2d .nt{margin:10px 0 0;padding-left:18px;font-size:12.5px;color:#7A4B00;line-height:1.6}.t2d .al{margin:4px 0 8px;padding-left:18px;line-height:1.6}.t2d .ot code{background:#EEF1F4;padding:1px 4px}.t2d .ot select{height:28px;max-width:100%}.t2d .ot{border:1px solid var(--line);padding:4px 12px 12px;margin-top:10px;font-size:13px}@media(max-width:700px){.t2d .u{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 28px}.t2d .u>input{grid-column:1/4}.t2d .u>select{grid-column:1/-1;grid-row:2}.t2d .u>.x{grid-column:4;grid-row:1}.t2d .r2{grid-template-columns:1fr}.t2d textarea,.t2d input,.t2d select{font-size:16px!important}}";
   document.head.appendChild(css);
 })();

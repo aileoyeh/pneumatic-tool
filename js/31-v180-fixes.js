@@ -100,7 +100,7 @@
       else if (r > lim) add(1, [c.id], nm(c) + "：負載率 " + r.toFixed(0) + "%，超過建議的 " + lim + "%，請加大缸徑");
       if (v) {
         if (!risky) { risky = {}; try { window.__v160.safeRows().forEach(function (q) { if (/下滑/.test(q.risk)) risky[q.id] = 1; }); } catch (e) {} }
-        if (risky[c.id]) add(1, [c.id], nm(c) + "：垂直軸斷電或斷氣時會下滑，請加先導式單向閥、中封閥或機械鎖");
+        if (risky[c.id] && !(c.props && c.props.lock)) add(1, [c.id], nm(c) + "：垂直軸斷電或斷氣時會下滑，請加先導式單向閥、中封閥或機械鎖");
       }
     });
   }

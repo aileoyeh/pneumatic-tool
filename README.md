@@ -6,3 +6,8 @@
 
 影片教學 : https://youtu.be/ku-vrebH5hM
 
+## 文字畫圖（離線）
+
+- 規則在 `js/40-v210-nlu.js`。看不懂的句子加進 `scripts/nlu-cases.json`，改完規則跑 `node scripts/nlu-test.mjs`（需要 playwright）。
+- 本機 AI（Ollama、LM Studio）在 `js/41-v210-localai.js`，只負責讀出機構和條件，挑迴路仍由規則決定。
+- 離線包：`node scripts/build-offline.mjs offline/tool.html`，再和 `offline/` 的 `start.bat`、`server.ps1`、`使用說明.txt` 一起壓縮。
