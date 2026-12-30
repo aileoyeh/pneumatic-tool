@@ -20,6 +20,8 @@ function lsSet(k,v){
  }
 }
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){delete __lsMem[k]}}
+/* 配件是不是感測器（線、固定件、支架不算），I/O 表和時序圖共用 */
+function isSensorAcc(a){var n=String(a.nm||""),t=n+" "+(a.model||"");return /磁簧|感測|sensor|^D-/i.test(t)&&!/線|固定|支架|底座|接頭|插座|轉換器|槽蓋/.test(n)}
 var typeDefaults={};try{var _tdRaw=lsGet("gpdo_typedefaults");if(_tdRaw)typeDefaults=JSON.parse(_tdRaw)||{}}catch(e){}
 function saveTypeDefaults(){try{lsSet("gpdo_typedefaults",JSON.stringify(typeDefaults))}catch(e){}}
 var mqDiv=document.createElement("div");mqDiv.style.cssText="display:none;position:fixed;border:1px dashed #1D66AD;background:rgba(39,131,222,.08);z-index:60;pointer-events:none";document.body.appendChild(mqDiv);

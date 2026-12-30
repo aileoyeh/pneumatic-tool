@@ -730,7 +730,7 @@
       if (c.type === "itv") out.push({ kind: "AO", id: c.id, k: "AO", no: c.no, tag: vLab(c), what: "壓力設定（類比輸出）", auto: "", addr: io.AO || "", memo: (p.ioMemo || {}).AO || "", model: p.model || "" });
       if (INP[c.type]) inp.push({ kind: "X", id: c.id, k: "S", no: c.no, tag: vLab(c), what: INP[c.type], auto: "", addr: io.S || "", memo: (p.ioMemo || {}).S || "", model: p.model || "" });
       if (CYL.test(c.type)) {
-        var rs = (p.accessories || []).filter(function (a) { return /磁簧|感測|sensor|^D-/i.test((a.nm || "") + " " + (a.model || "")); });
+        var rs = (p.accessories || []).filter(isSensorAcc);
         var nr = rs.reduce(function (s, a) { return s + (a.qty || 1); }, 0);
         if (nr) [["r1", verb(c, 1) + "端"], ["r0", verb(c, 0) + "端"]].slice(0, Math.min(2, nr)).forEach(function (x) {
           inp.push({ kind: "X", id: c.id, k: x[0], no: c.no, tag: aLab(c), what: "磁簧開關：" + x[1], auto: "", addr: io[x[0]] || "", memo: (p.ioMemo || {})[x[0]] || "", model: rs[0].model || "" });

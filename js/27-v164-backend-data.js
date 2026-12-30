@@ -114,7 +114,8 @@
   function get(f) { return fetch("data/" + f, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); }
   get("manifest.json").then(function (man) {
     function opt(f) { return get(f).catch(function () { return null; }); }
-    return Promise.all([null, opt("symbols.json"), opt("cylinders.json")]).then(function (a) {
+    return Promise.all([null, opt("symbols.json"), opt("cylinders.json"), man.counts && man.counts.accessories ? opt("accessories.json") : null]).then(function (a) {
+      if (a[3] && window.__acc270) window.__acc270.set(a[3].rules);   /* 配件規則 */
       var r = { mods: 0, syms: 0, cyl: 0 };
       try { r.syms = applySyms(a[1]); } catch (e) { console.warn("symbols", e); }   /* 符號先，模組會檢查元件型別 */
       r.mods = (window.MODLIB && window.MODLIB.mods || []).length;   /* 模組庫已由 data/modlib.js 直接載入 */

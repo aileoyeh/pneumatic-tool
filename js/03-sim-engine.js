@@ -235,7 +235,7 @@ function resetTiming(){
  actList().forEach(function(c){
   var name=names[c.id];
   channel(name,"#1768AE",function(){return SIM.pos[c.id]||0},true);
-  var count=(c.props.accessories||[]).reduce(function(n,a){return n+(/磁簧|感測|sensor|^D-/i.test((a.nm||"")+" "+(a.model||""))?Number(a.qty||1):0)},0);
+  var count=(c.props.accessories||[]).reduce(function(n,a){return n+(isSensorAcc(a)?Number(a.qty||1):0)},0);
   if(count)channel(name+" 伸端","#008267",function(){return +(SIM.pos[c.id]>.98)});
   if(count>1)channel(name+" 縮端","#008267",function(){return +(SIM.pos[c.id]<.02)})
  });

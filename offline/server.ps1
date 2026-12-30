@@ -1,5 +1,5 @@
 # Serves tool.html at http://localhost:<port>/ for this PC only. Needs no install.
-# If token.txt (Notion integration secret) is beside this file, it also reads the four back-end databases for the tool (read only).
+# If token.txt (Notion integration secret) is beside this file, it also reads the five back-end databases for the tool (read only).
 param([int]$Port = 8123, [switch]$NoBrowser)
 $file = Join-Path $PSScriptRoot 'tool.html'
 $tok = Join-Path $PSScriptRoot 'token.txt'
@@ -21,7 +21,7 @@ function Send-Web($method, $uri, $body, $auth) {
   $m = New-Object IO.MemoryStream; $a.GetResponseStream().CopyTo($m); $code = [int]$a.StatusCode; $a.Close()
   return @($code, $m.ToArray())
 }
-$db = '43662288bc13812c9faec89256024891|43662288bc138186914ee218533d738b|43662288bc13817b9193de9f72f50c3b|43662288bc1381999c38f66a65580bf3'
+$db = '43662288bc13812c9faec89256024891|43662288bc138186914ee218533d738b|43662288bc13817b9193de9f72f50c3b|43662288bc1381999c38f66a65580bf3|44462288bc13818482b1d4dfe4069126'
 $url = "http://localhost:$Port/"
 Write-Host "Running at $url   Keep this window open. Close it to stop."
 if (Get-Token) { Write-Host 'Notion: token.txt found.' } else { Write-Host 'Notion: no token.txt (optional).' }

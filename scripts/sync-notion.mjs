@@ -6,6 +6,7 @@
 //   data/modlib.js      迴路模組庫（網站開啟時直接載入；圖面來自 Notion 頁面裡的「圖面資料」程式碼區塊，或「迴路檔」附的 .json）
 //   data/symbols.json   元件符號（名稱、分類、說明、排序、隱藏；新符號附 SVG）
 //   data/cylinders.json 氣缸系列
+//   data/accessories.json 配件規則庫（只取「啟用」）
 //   data/manifest.json  同步時間、筆數、警告
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,7 @@ const DB = {
   symbols: '43662288bc138186914ee218533d738b',
   cylinders: '43662288bc13817b9193de9f72f50c3b',
   guide: '43662288bc1381999c38f66a65580bf3',
+  accessories: '44462288bc13818482b1d4dfe4069126',
 };
 // 含這些字的模組不發布，避免公司敏感字上網（逗號分隔）
 const SENSITIVE = (process.env.SENSITIVE_WORDS ?? 'Garmin,GARMIN,garmin,台灣國際航電,國際航電')
@@ -233,6 +235,20 @@ async function syncCylinders() {
   };
 }
 
+async function syncAccessories() {
+  const rules = [];
+  for (const pg of await queryAll(DB.accessories)) {
+    if ((prop(pg, '狀態') || '啟用') !== '啟用' || !prop(pg, '配件名稱')) continue;
+    const r = { id: pg.id.replace(/-/g, '').slice(-12), cat: prop(pg, '主件類別'), brand: prop(pg, '主件品牌'), series: splitList(prop(pg, '主件系列')), kind: prop(pg, '配件類別'), name: prop(pg, '配件名稱'),
+      model: prop(pg, '建議配件型號'), cond: prop(pg, '適用條件'), must: prop(pg, '是否必買') === '必買', ok: prop(pg, '確認狀態') === '已確認', note: prop(pg, '備註') };
+    if (!r.series.length) { warn(`配件規則「${r.name}」：沒有填主件系列`); continue; }
+    if (SENSITIVE.some(s => JSON.stringify(r).includes(s))) { warn(`配件規則「${r.name}」：含敏感字，未發布`); continue; }
+    rules.push(r);
+  }
+  rules.sort((a, b) => (a.brand + a.name).localeCompare(b.brand + b.name, 'zh-Hant') || (a.id < b.id ? -1 : 1));
+  return { rules };
+}
+
 let changed = false;
 const writeJson = (f, o) => {
   const file = path.join(DATA, f), txt = JSON.stringify(o) + '\n';
@@ -245,12 +261,15 @@ fs.mkdirSync(DATA, { recursive: true });
 const modules = await syncModules(base);
 const symbols = await syncSymbols();
 const cylinders = await syncCylinders();
+let accessories = null;
+try { accessories = await syncAccessories(); } catch (e) { warn(`「配件規則庫」讀不到（${e.message.split('\n')[0]}），沿用上一次的`); }
 {
   const txt = '/* 迴路模組庫：由 scripts/sync-notion.mjs 從 Notion「迴路模組」「怎麼選模組」產生，請勿手改 */\nwindow.MODLIB=' + JSON.stringify(modules) + ';\n';
   if (!fs.existsSync(MODLIB_FILE) || fs.readFileSync(MODLIB_FILE, 'utf8') !== txt) { fs.writeFileSync(MODLIB_FILE, txt); changed = true; }
 }
 writeJson('symbols.json', symbols);
 writeJson('cylinders.json', cylinders);
+if (accessories) writeJson('accessories.json', accessories);
 // 資料沒變就不改 manifest，避免每天產生沒內容的更新
 if (!changed && fs.existsSync(path.join(DATA, 'manifest.json')) && !warnings.length) {
   console.log('Notion 沒有變更'); process.exit(0);
@@ -259,7 +278,7 @@ const now = new Date();
 const tw = new Date(now.getTime() + 8 * 3600e3).toISOString();
 writeJson('manifest.json', {
   date: tw.slice(0, 10), updated: tw.slice(0, 16).replace('T', ' ') + '（台灣時間）',
-  counts: { modules: modules.mods.length, symbols: symbols.syms.length, cylinders: cylinders.series.length, guide: modules.guide.length },
+  counts: { modules: modules.mods.length, symbols: symbols.syms.length, cylinders: cylinders.series.length, guide: modules.guide.length, accessories: accessories ? accessories.rules.length : 0 },
   warnings,
 });
 console.log(`完成：模組 ${modules.mods.length}、符號 ${symbols.syms.length}、氣缸系列 ${cylinders.series.length}、警告 ${warnings.length}`);

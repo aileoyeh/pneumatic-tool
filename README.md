@@ -17,3 +17,8 @@
 - `js/43-v260-notion.js`：離線版（直接開檔或 start.bat）才會出現。可讀網站同步好的 `data/`，或經由 `offline/server.ps1` 直接讀 Notion。
 - 欄位讀法和 `scripts/sync-notion.mjs` 相同，兩邊要一起改。
 - 金鑰只放在使用者電腦的 `token.txt`，已列入 `.gitignore`，不可提交。
+
+## 配件規則
+
+- `js/44-v270-accessories.js`：填了主件型號，依 Notion「配件規則庫」列出要另外買的配件。條件判斷在 `judge()`，型號解析在 `options()`。
+- 資料由 `scripts/sync-notion.mjs` 產生 `data/accessories.json`。

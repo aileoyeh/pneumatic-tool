@@ -8,21 +8,22 @@
   var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (window.claude || !(location.protocol === "file:" || local) || !window.__data164 || !window.__lib138) return;   /* 公開網站本來就會自動同步 */
   var KEY = "pt260_data", AUTO = "pt260_auto", SITE = "https://aileoyeh.github.io/pneumatic-tool/data/", NO = "https://www.notion.so/";
-  var DB = { modules: "43662288bc13812c9faec89256024891", symbols: "43662288bc138186914ee218533d738b", cylinders: "43662288bc13817b9193de9f72f50c3b", guide: "43662288bc1381999c38f66a65580bf3" };
+  var DB = { modules: "43662288bc13812c9faec89256024891", symbols: "43662288bc138186914ee218533d738b", cylinders: "43662288bc13817b9193de9f72f50c3b", guide: "43662288bc1381999c38f66a65580bf3", accessories: "44462288bc13818482b1d4dfe4069126" };
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); }, OFF = window.__OFFLINE_DATA || {};
   function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   /* 程式內建的那一份（還原用，也當作 Notion 沒有的欄位的底稿） */
-  var BUILT = { v: 1, src: "內建", manifest: clone(OFF.manifest || {}), modlib: clone({ cats: MODLIB.cats, guide: MODLIB.guide, mods: MODLIB.mods }), symbols: clone(OFF.symbols || { syms: [] }), cylinders: clone(OFF.cylinders || { series: [] }) }, cur = BUILT;
+  var BUILT = { v: 1, src: "內建", manifest: clone(OFF.manifest || {}), modlib: clone({ cats: MODLIB.cats, guide: MODLIB.guide, mods: MODLIB.mods }), symbols: clone(OFF.symbols || { syms: [] }), cylinders: clone(OFF.cylinders || { series: [] }), accessories: clone(OFF.accessories || { rules: [] }) }, cur = BUILT;
   BUILT.modlib.mods.forEach(function (m) { m.c.forEach(function (c) { if (c[7] && c[7].lock) { delete c[7].lock; if (!Object.keys(c[7]).length) c.length = 7; } }); });   /* 程式開啟後加的標記，不算資料內容 */
 
   function check(d) {
     if (!d || !d.modlib || !Array.isArray(d.modlib.mods) || !d.modlib.mods.length || !d.modlib.cats) throw new Error("資料檔裡沒有迴路模組");
-    if (!d.symbols || !Array.isArray(d.symbols.syms)) d.symbols = { syms: [] }; if (!d.cylinders || !Array.isArray(d.cylinders.series)) d.cylinders = { series: [] }; if (!d.manifest) d.manifest = {}; return d;
+    if (!d.symbols || !Array.isArray(d.symbols.syms)) d.symbols = { syms: [] }; if (!d.cylinders || !Array.isArray(d.cylinders.series)) d.cylinders = { series: [] }; if (!d.accessories || !Array.isArray(d.accessories.rules)) d.accessories = clone(cur.accessories || BUILT.accessories); if (!d.manifest) d.manifest = {}; return d;
   }
   function when(d) { return String((d.manifest || {}).updated || (d.manifest || {}).date || ""); }
   function stamp(d) { return when(d).replace(/（.*$/, ""); }
   function apply(d) {
     check(d); var r = window.__data164.apply(clone(d.modlib), clone(d.symbols), clone(d.cylinders)); if (!r.mods) throw new Error("資料格式不對，沒有可用的模組，已保留原本的資料");
+    if (window.__acc270) window.__acc270.set(clone(d.accessories.rules)); else window.__accPending270 = clone(d.accessories.rules);
     cur = d; Object.assign(window.__data164, { src: d.src, manifest: d.manifest, counts: r }); badge(r); if (window.__t2d && window.__t2d.reset) window.__t2d.reset();
     var n = document.querySelector('#start138 [data-go="lib"] span'); if (n) n.textContent = r.mods + " 個常用迴路"; try { render(); } catch (e) {} return r;
   }
@@ -38,7 +39,8 @@
     var on = function (L) { return L.filter(function (i) { return !i.status || i.status === "啟用"; }); };
     return [["迴路", cmp(a.modlib.mods, b.modlib.mods, "id", function (m) { return m.id + " " + m.name; }, function (m) { return JSON.stringify([m.name, m.cat, m.use, m.sel, m.warn, m.fail, m.keys, m.sort, m.c, m.w]); })],
       ["元件", cmp(on(a.symbols.syms), on(b.symbols.syms), "id", function (s) { return s.nm || s.id; }, function (s) { return JSON.stringify([s.nm, s.cat, s.ds, s.sort, s.svg, s.ports]); })],
-      ["氣缸系列", cmp(on(a.cylinders.series), on(b.cylinders.series), "prefix", function (s) { return s.brand + " " + s.prefix; }, function (s) { return JSON.stringify([s.brand, s.type]); })]];
+      ["氣缸系列", cmp(on(a.cylinders.series), on(b.cylinders.series), "prefix", function (s) { return s.brand + " " + s.prefix; }, function (s) { return JSON.stringify([s.brand, s.type]); })],
+      ["配件規則", cmp(a.accessories.rules, b.accessories.rules, "id", function (r) { return r.name; }, function (r) { return JSON.stringify([r.brand, r.series, r.kind, r.name, r.model, r.cond, r.must, r.ok, r.note]); })]];
   }
   function diffHtml(D) {
     var h = D.map(function (d) { return [["add", "新增"], ["mod", "修改"], ["del", "下架"]].map(function (k) { var L = d[1][k[0]]; return L.length ? "<li><b>" + d[0] + k[1] + " " + L.length + "：</b>" + esc(L.slice(0, 12).join("、")) + (L.length > 12 ? "…" : "") + "</li>" : ""; }).join(""); }).join("");
@@ -48,8 +50,8 @@
   /* ---------- A. 網站上同步好的資料 ---------- */
   function get(u, type) { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 30000); return fetch(u, { cache: "no-cache", credentials: "omit", signal: c.signal }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r[type || "json"](); }).finally(function () { clearTimeout(t); }); }
   async function fromSite() {
-    var a = await Promise.all([get(SITE + "manifest.json"), get(SITE + "modlib.js", "text"), get(SITE + "symbols.json"), get(SITE + "cylinders.json")]), s = a[1], i = s.indexOf("window.MODLIB="), j = s.lastIndexOf("}");
-    if (i < 0) throw new Error("網站的模組庫格式不對"); return check({ v: 1, src: "網站", manifest: a[0], modlib: JSON.parse(s.slice(i + 14, j + 1)), symbols: a[2], cylinders: a[3] });
+    var a = await Promise.all([get(SITE + "manifest.json"), get(SITE + "modlib.js", "text"), get(SITE + "symbols.json"), get(SITE + "cylinders.json"), get(SITE + "accessories.json").catch(function () { return null; })]), s = a[1], i = s.indexOf("window.MODLIB="), j = s.lastIndexOf("}");
+    if (i < 0) throw new Error("網站的模組庫格式不對"); return check({ v: 1, src: "網站", manifest: a[0], modlib: JSON.parse(s.slice(i + 14, j + 1)), symbols: a[2], cylinders: a[3], accessories: a[4] });
   }
 
   /* ---------- B. 直接讀 Notion（經過本機的 server.ps1） ---------- */
@@ -107,8 +109,10 @@
     }
     syms.sort(function (a, b) { return a.sort - b.sort; });
     say("讀取氣缸系列…"); var ser = (await all(DB.cylinders)).map(function (p) { return { prefix: P(p, "系列前綴"), brand: P(p, "品牌"), type: P(p, "型式"), status: P(p, "狀態") || "啟用" }; }).filter(function (s) { return s.prefix; });
+    say("讀取配件規則…"); var acc = null; try { acc = (await all(DB.accessories)).filter(function (p) { return (P(p, "狀態") || "啟用") === "啟用" && P(p, "配件名稱"); }).map(function (p) { return { id: p.id.replace(/-/g, "").slice(-12), cat: P(p, "主件類別"), brand: P(p, "主件品牌"), series: split(P(p, "主件系列")), kind: P(p, "配件類別"), name: P(p, "配件名稱"), model: P(p, "建議配件型號"), cond: P(p, "適用條件"), must: P(p, "是否必買") === "必買", ok: P(p, "確認狀態") === "已確認", note: P(p, "備註") }; }).filter(function (r) { if (r.series.length) return true; warn.push("配件規則「" + r.name + "」：沒有填主件系列"); });
+      acc.sort(function (a, b) { return (a.brand + a.name).localeCompare(b.brand + b.name, "zh-Hant") || (a.id < b.id ? -1 : 1); }); } catch (e) { warn.push("配件規則庫：" + e.message); }
     var tw = new Date(t1.getTime() + 8 * 3600e3).toISOString();
-    return check({ v: 1, src: "Notion 直接讀取", manifest: { date: tw.slice(0, 10), updated: tw.slice(0, 16).replace("T", " ") + "（台灣時間）", warnings: warn }, modlib: { cats: base.cats, guide: g.length ? g : base.guide, mods: mods }, symbols: { syms: syms }, cylinders: { series: ser } });
+    return check({ v: 1, src: "Notion 直接讀取", manifest: { date: tw.slice(0, 10), updated: tw.slice(0, 16).replace("T", " ") + "（台灣時間）", warnings: warn }, modlib: { cats: base.cats, guide: g.length ? g : base.guide, mods: mods }, symbols: { syms: syms }, cylinders: { series: ser }, accessories: acc ? { rules: acc } : null });
   }
 
   /* ---------- 畫面 ---------- */
@@ -116,7 +120,7 @@
   function $(id) { return document.getElementById(id); }
   function close() { if (d && !busy) { d.remove(); d = null; document.removeEventListener("keydown", key, true); } }
   function key(e) { if (e.key === "Escape") { e.preventDefault(); close(); } e.stopPropagation(); }
-  function info() { var on = cur.symbols.syms.filter(function (s) { return s.status !== "隱藏"; }).length; return "<b>" + esc(stamp(cur) || "內建資料") + "</b>（來源：" + esc(cur.src) + "）　迴路 " + cur.modlib.mods.length + "、元件 " + on + "、氣缸系列 " + cur.cylinders.series.filter(function (s) { return s.status === "啟用"; }).length; }
+  function info() { var on = cur.symbols.syms.filter(function (s) { return s.status !== "隱藏"; }).length; return "<b>" + esc(stamp(cur) || "內建資料") + "</b>（來源：" + esc(cur.src) + "）　迴路 " + cur.modlib.mods.length + "、元件 " + on + "、氣缸系列 " + cur.cylinders.series.filter(function (s) { return s.status === "啟用"; }).length + "、配件規則 " + cur.accessories.rules.length; }
   async function open() {
     if (d) return; try { if (window.__sim.S.on) window.__sim.stop(); } catch (e) {}
     d = document.createElement("div"); d.className = "dlg138 t2d n260"; var auto = false; try { auto = localStorage.getItem(AUTO) === "1"; } catch (e) {}
@@ -124,7 +128,7 @@
       '<div class="ns"><div><b>從網站更新</b><span>Notion 每天凌晨 3 點同步到網站。需要網路，不用金鑰。</span></div><button type="button" class="btn pri" data-a="site">更新</button></div>' +
       '<div class="ns"><div><b>直接讀 Notion</b><span id="n-d">檢查中…</span><label id="n-dl" hidden><input type="checkbox" id="n-dr"> 也載入「草稿」，先在這台電腦試用</label></div><button type="button" class="btn" data-a="live" id="n-l" disabled>立即讀取</button></div>' +
       '<div id="n-s" role="status"></div><label class="na"><input type="checkbox" id="n-a"' + (auto ? " checked" : "") + '> 開啟工具時，自動檢查網站有沒有新資料</label>' +
-      '<h4>到 Notion 維護</h4><div class="ex nl">' + [["modules", "迴路模組"], ["symbols", "元件符號"], ["cylinders", "氣缸系列"], ["guide", "怎麼選模組"]].map(function (k) { return '<a href="' + NO + DB[k[0]] + '" target="_blank" rel="noopener noreferrer">' + k[1] + "</a>"; }).join("") + '</div><details><summary>怎麼新增或修改</summary><ul class="al"><li><b>改說明、分類、排序：</b>直接改那一列。</li><li><b>下架：</b>狀態改「停用」；元件改「隱藏」。</li><li><b>新增或修改迴路：</b>在工具畫好 → 檔案 → 另存檔案，把 .json 附到「迴路檔」。</li><li><b>新增元件：</b>SVG 附到「符號SVG」，「接點」填 1:0,20; 2:60,20。</li></ul></details>' +
+      '<h4>到 Notion 維護</h4><div class="ex nl">' + [["modules", "迴路模組"], ["symbols", "元件符號"], ["cylinders", "氣缸系列"], ["guide", "怎麼選模組"], ["accessories", "配件規則庫"]].map(function (k) { return '<a href="' + NO + DB[k[0]] + '" target="_blank" rel="noopener noreferrer">' + k[1] + "</a>"; }).join("") + '</div><details><summary>怎麼新增或修改</summary><ul class="al"><li><b>改說明、分類、排序：</b>直接改那一列。</li><li><b>下架：</b>狀態改「停用」；元件改「隱藏」。</li><li><b>新增或修改迴路：</b>在工具畫好 → 檔案 → 另存檔案，把 .json 附到「迴路檔」。</li><li><b>新增元件：</b>SVG 附到「符號SVG」，「接點」填 1:0,20; 2:60,20。</li></ul></details>' +
       '<h4>換電腦、沒有網路時</h4><div class="ac"><button type="button" class="btn" data-a="out">匯出資料檔</button><button type="button" class="btn" data-a="in">匯入資料檔</button><button type="button" class="btn" data-a="reset">還原內建資料</button><input type="file" id="n-f" accept=".json" hidden></div></div></div>';
     document.body.appendChild(d); document.addEventListener("keydown", key, true);
     d.addEventListener("click", function (e) {
@@ -134,7 +138,7 @@
       else if (a === "reset") run(async function () { return clone(BUILT); }, "還原…", true);
     });
     $("n-a").onchange = function () { try { localStorage.setItem(AUTO, this.checked ? "1" : ""); } catch (e) {} };
-    $("n-f").onchange = function () { var f = this.files[0]; this.value = ""; if (f) run(async function () { var o = JSON.parse((await f.text()).replace(/^\uFEFF/, "")); check(o); return { v: 1, src: "匯入檔", manifest: o.manifest, modlib: o.modlib, symbols: o.symbols, cylinders: o.cylinders }; }, "讀取檔案…"); };
+    $("n-f").onchange = function () { var f = this.files[0]; this.value = ""; if (f) run(async function () { var o = JSON.parse((await f.text()).replace(/^\uFEFF/, "")); check(o); return { v: 1, src: "匯入檔", manifest: o.manifest, modlib: o.modlib, symbols: o.symbols, cylinders: o.cylinders, accessories: o.accessories }; }, "讀取檔案…"); };
     d.querySelector("[data-a=site]").focus(); var g = await ping(); if (!d) return;
     if (g && g.token) { $("n-d").textContent = "改完 Notion 馬上看得到，不必等隔天同步。"; $("n-l").disabled = false; $("n-dl").hidden = false; }
     else $("n-d").textContent = g ? "還沒有金鑰：把 Notion 整合的 secret 存成 token.txt，放在 start.bat 旁邊，再重開。做法看「使用說明.txt」。" : "要用離線包的 start.bat 開啟工具才能用。";

@@ -11,6 +11,7 @@ let html = rd("index.html");
 html = html.replace(/<link rel="preload"[^>]*>\n?/g, "");   // 單檔版不需要預先載入
 html = html.replace(/<link rel="stylesheet" href="([^"?]+)(\?[^"]*)?">/g, (m, f) => `<style>\n${rd(f)}\n</style>`);
 const data = { manifest: JSON.parse(rd("data/manifest.json")), symbols: JSON.parse(rd("data/symbols.json")), cylinders: JSON.parse(rd("data/cylinders.json")) };
+if (fs.existsSync(path.join(root, "data/accessories.json"))) data.accessories = JSON.parse(rd("data/accessories.json"));
 let first = true;
 html = html.replace(/<script src="([^"?]+)(\?[^"]*)?"><\/script>/g, (m, f) => {
   let js = rd(f);

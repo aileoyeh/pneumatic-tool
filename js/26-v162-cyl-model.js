@@ -10,7 +10,7 @@
   var ROD_C = { 12: 6, 16: 8, 20: 10, 25: 12, 32: 16, 40: 16, 50: 20, 63: 20, 80: 25, 100: 30, 125: 32, 140: 36, 160: 40 };
   function rodOf(b, compact) { var t = compact ? ROD_C : ROD; if (t[b]) return t[b]; var k = Object.keys(t).map(Number).sort(function (x, y) { return Math.abs(x - b) - Math.abs(y - b); })[0]; return t[k]; }
   function parse(model) {
-    var m0 = String(model || "").toUpperCase().replace(/\s+/g, "").replace(/[×*Ｘ]/g, "X").replace(/[－–—]/g, "-");
+    var m0 = String(model || "").toUpperCase().replace(/\s+/g, "").replace(/[×*Ｘ]/g, "X").replace(/[－–—]/g, "-").replace(/^\d{5,8}(?=[A-Z]{2,6}-)/, "");   /* Festo 料號寫在前面：170903 DFM-12-40 */
     if (!m0) return null;
     var r = null, m;
     /* Festo：DSBC-32-100-PPVA、ADN-25-40-A-P-A、DSNU-20-50-PPV-A、DPZ-16-20 */
