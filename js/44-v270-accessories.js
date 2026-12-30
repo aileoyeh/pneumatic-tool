@@ -27,6 +27,7 @@
 
   /* ---------- 建議型號文字 → 這個主件能用的選項 ---------- */
   function inList(t, n) { return t.split(/[、,，\/及和]/).some(function (x) { var m = /(\d+)\s*[~～]\s*(\d+)/.exec(x); if (m) return n >= +m[1] && n <= +m[2]; m = /(\d+)/.exec(x); return !!m && +m[1] === n; }); }
+  function guide(model) { return (/^[A-Z]{2,5}-\d.*?-(GF|KF|FA|G)(?:-|$)/.exec(model) || [])[1] || ""; }
   /* 只切括號外面的分隔 */
   function cutAt(t, re) { var out = [], d = 0, c = ""; for (var i = 0; i < t.length; i++) { var h = t[i]; if (h === "（") d++; if (h === "）") d--; var m = !d && re.exec(t.slice(i)); if (m && m.index === 0) { out.push(c); c = ""; i += m[0].length - 1; } else c += h; } out.push(c); return out; }
   var THR = { "G1/8": "G18", "G1/4": "G14", "G3/8": "G38" };
@@ -54,6 +55,8 @@
     if (size) { var pad = ("00" + size).slice(-3), z = out.filter(function (o) { return /-[A-Z]?0\d\d(?!\d)/.test(o.v); }); if (z.some(function (o) { return o.v.indexOf(pad) > 0; })) out = out.filter(function (o) { return z.indexOf(o) < 0 || o.v.indexOf(pad) > 0; }); }
     /* 註明給哪個分型用的：VUVG-L、VUVG-LK */
     var sub = (/^([A-Z]+-[A-Z]+)\d/.exec(model) || [])[1]; if (sub && out.some(function (o) { return o.tip === sub; })) out = out.filter(function (o) { return !/^[A-Z]+-[A-Z]+$/.test(o.tip) || o.tip === sub; });
+    /* 註明導軌型式的（KF、GF、G）：型號裡有就只留那一種 */
+    var gd = guide(model); if (gd && out.some(function (o) { return o.tip === gd; })) out = out.filter(function (o) { return !/^(G|GF|KF|FA)$/.test(o.tip) || o.tip === gd; });
     /* 牙口：先看括號註明，再看型號裡的牙口 */
     var pt = (/-(M3|M5|M7|G18|G14|G38)(?:-|$)/.exec(model) || [])[1]; if (pt && !only(function (o) { return o.tip.replace(/G\d\/\d/g, function (x) { return THR[x] || x; }).split(/[\/、，\s]/).indexOf(pt) >= 0; })) only(function (o) { return new RegExp("-" + pt + "(?:-|$)").test(o.v); });
     var fam = (/^([A-Z]+\d+)-/.exec(model) || [])[1]; if (fam) only(function (o) { return o.v.indexOf(fam + "-") === 0; });
@@ -66,7 +69,7 @@
   function judge(r, model, c, size) {
     var t = r.cond.replace(/，?例\s*[A-Z][^，。）]*/g, "").replace(/（[^）]*）/g, " "), st = t.trim() ? "ask" : "yes", m, onBase = !!(c && c.type !== "island" && onIsland(c));
     if (/依[^，。]{0,16}(?:選|尺寸|機種|型式)|排氣口$|口排氣|出貨沒有/.test(t.trim())) st = "yes"; var zs = /（尺寸\s*([\d\/]+)）/.exec(r.name); if (zs && size && !inList(zs[1], size)) return "no";
-    var ser = hit(r, model, "") || ""; if (/^[A-Z]+$/.test(ser)) { var sub = []; (t + " " + r.name).replace(new RegExp(ser + "-([A-Z]+(?:\\/-?[A-Z]+)*)(?!\\d)", "g"), function (x, s) { s.split(/\/-?/).forEach(function (y) { sub.push(y); }); }); if (sub.length) { var me = (new RegExp("^" + ser + "-([A-Z]+)").exec(model) || [])[1]; if (me && sub.indexOf(me) < 0) return "no"; if (/匯流排板/.test(t)) return onBase ? "yes" : "ask"; } }
+    var ser = hit(r, model, "") || ""; if (/^[A-Z]+$/.test(ser)) { var sub = []; (t + " " + r.name).replace(new RegExp(ser + "-([A-Z]+(?:\\/-?[A-Z]+)*)(?!\\d)", "g"), function (x, s) { s.split(/\/-?/).forEach(function (y) { sub.push(y); }); }); if (sub.length) { var me = (new RegExp("^" + ser + "-([A-Z]+)").exec(model) || [])[1]; var g = guide(model), gs = sub.filter(function (x) { return /^(G|GF|KF|FA)$/.test(x); }); if (me && sub.indexOf(me) < 0 || g && gs.length && gs.indexOf(g) < 0) return "no"; if (/匯流排板/.test(t)) return onBase ? "yes" : "ask"; } }
     if ((m = /(?:尾碼不是|型號沒有|沒帶|沒有\s*(?=\+))\s*((?:[+-]?[A-Z][A-Z0-9+]*(?:[\/、或 ]+)?)+)/i.exec(t))) { if (toks(m[1]).some(function (k) { return has(model, k); })) return "no"; if (/型號沒有/.test(m[0]) || /^型號沒帶/.test(t.trim())) st = "yes"; }
     if ((m = /型號(?:結尾|尾碼)是\s*(-?[A-Z0-9]+)/i.exec(t))) return new RegExp(m[1].replace(/^-/, "-") + "$").test(model) ? "yes" : "no";
     if ((m = /(?:型號含|型號帶|帶 E-box|型號選)\s*(?:E-box\s*)?((?:[A-Z]+\d*[A-Z0-9]*(?:\s*[\/、或]\s*)?)+)/i.exec(t)) && !/連接板|S（/.test(r.cond)) { var k = toks(m[1]).filter(function (x) { return x !== "E" && x !== "BOX"; }); if (k.length) { if (!k.some(function (x) { return has(model, x); })) return "no"; st = "yes"; } }
