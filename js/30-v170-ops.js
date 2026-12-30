@@ -111,7 +111,7 @@
   }
   dia.addEventListener("change", function () {
     var ws = selWires(), v = dia.value;
-    if (ws.length) { ws.forEach(function (w) { w.dia = v; }); render(); autosave(); say("已改 " + ws.length + " 條管線：" + (v || "不標管徑")); }
+    if (ws.length) { if(!setDiameter(ws,v)){syncDia();return} render(); autosave(); say("已改 " + ws.length + " 條管線：" + (v || "不標管徑")); }
     else { lsSet("pt170_dia", v); say(v ? "之後拉的管線都標 " + v : "之後拉的管線不標管徑"); }
     dia.blur();
   });
@@ -173,12 +173,13 @@
   /* =====================================================================
      4. 重新開啟：直接接續上次的圖，不再先問一次
      ===================================================================== */
-  if (window.__resume170) {
-    var a = window.__resume170; window.__resume170 = null;
-    try {
-      loadState(JSON.parse(a)); hist = []; histK = []; hptr = -1; pushHist(); gpdoDirty = false;
-      if (state.comps.length) setTimeout(function () { say("已接續上次的圖面；要重畫請按「檔案 → 開新圖面」"); }, 300);
-    } catch (e) { console.warn(e); }
-  }
+  window.addEventListener("DOMContentLoaded",function(){
+    if(!window.__resume170)return;
+    var a=window.__resume170;window.__resume170=null;
+    try{
+      loadState(parseDrawing(a));hist=[];histK=[];hptr=-1;pushHist();gpdoDirty=false;
+      if(state.comps.length)setTimeout(function(){say(location.hash.indexOf("#d=")===0?"已載入分享圖面":"已接續上次的圖面；要重畫請按「檔案 → 開新圖面」")},300)
+    }catch(e){uiAlert("無法還原圖面："+e.message)}
+  });
   try { render(); } catch (e) {}
 })();

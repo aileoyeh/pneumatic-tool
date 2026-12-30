@@ -9,7 +9,16 @@ var selMulti=null,clipboard=null,spaceDown=false,hoverPort=null,hoverIsl=null,ex
 function __segd(px,py,x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy;var t7=L2?Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/L2)):0;return Math.hypot(px-(x1+t7*dx),py-(y1+t7*dy))}
 var __lsMem={};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return Object.prototype.hasOwnProperty.call(__lsMem,k)?__lsMem[k]:null}}
-function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){__lsMem[k]=String(v)}}
+var autoWarned=false;
+function lsSet(k,v){
+ try{localStorage.setItem(k,v);if(k==="gpdo_auto")autoWarned=false;return true}
+ catch(e){
+  if(k==="gpdo_saves")throw e;
+  __lsMem[k]=String(v);
+  if(k==="gpdo_auto"&&!autoWarned){autoWarned=true;uiAlert("無法寫入瀏覽器暫存，請立即另存 .json，避免關閉後遺失圖面。")}
+  return false
+ }
+}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){delete __lsMem[k]}}
 var typeDefaults={};try{var _tdRaw=lsGet("gpdo_typedefaults");if(_tdRaw)typeDefaults=JSON.parse(_tdRaw)||{}}catch(e){}
 function saveTypeDefaults(){try{lsSet("gpdo_typedefaults",JSON.stringify(typeDefaults))}catch(e){}}
@@ -217,7 +226,7 @@ function render(){while(cv.firstChild)cv.removeChild(cv.firstChild);applyView();
  var lay=el("g",{id:"drawing"},cv);
  state.buses.forEach(function(b){var g=el("g",{"data-bus":b.id,cursor:"move"},lay);var hl=sel&&sel.t==="bus"&&sel.id===b.id;L(g,b.x,b.y,b.x+b.len,b.y,2.6);if(hl)el("line",{x1:b.x,y1:b.y,x2:b.x+b.len,y2:b.y,stroke:"#1D66AD","stroke-width":8,"stroke-opacity":.25},g);T(g,b.x+4,b.y-6,b.label||"U-1/8",10,"start")});
  state.groups.forEach(function(b){var g=el("g",{"data-grp":b.id,"data-gb":[b.x,b.y,b.w,b.h].join(),cursor:"move"},lay);R(g,b.x,b.y,b.w,b.h,1);if(b.label){var gl9=T(g,b.x+2,b.y-10,b.label,25,"start");if(gl9&&gl9.setAttribute)gl9.setAttribute("font-weight","700")}/* v1.5.0：群組框文字放大一倍、粗體 */if(sel&&sel.t==="grp"&&sel.id===b.id){el("rect",{x:b.x-3,y:b.y-3,width:b.w+6,height:b.h+6,fill:"none",stroke:"#1D66AD","stroke-width":1.5},g);[[b.x+b.w,b.y+b.h/2,"e"],[b.x+b.w/2,b.y+b.h,"s"],[b.x+b.w,b.y+b.h,"se"],[b.x,b.y+b.h,"sw"],[b.x+b.w,b.y,"ne"],[b.x+b.w/2,b.y,"n"],[b.x,b.y+b.h/2,"w"],[b.x,b.y,"nw"]].forEach(function(hd){var curs={e:"ew-resize",w:"ew-resize",n:"ns-resize",s:"ns-resize",se:"nwse-resize",nw:"nwse-resize",ne:"nesw-resize",sw:"nesw-resize"};var hg=el("g",{"data-grh":b.id+":"+hd[2],cursor:curs[hd[2]]||"pointer",style:"pointer-events:all"},g);el("circle",{cx:hd[0],cy:hd[1],r:10,fill:"transparent",stroke:"none"},hg);el("rect",{x:hd[0]-5,y:hd[1]-5,width:10,height:10,rx:2,fill:"#fff",stroke:"#1D66AD","stroke-width":1.5},hg);el("rect",{x:hd[0]-3,y:hd[1]-3,width:6,height:6,rx:1,fill:"#1D66AD"},hg);});}});
- state.wires.forEach(function(w){w._pts=wirePts(w)});var priorPts=[];state.wires.forEach(function(w){if(!w._pts)return;drawWire(w,priorPts,lay);priorPts.push(w._pts)});
+ routeAll();var priorPts=[];state.wires.forEach(function(w){if(!w._pts)return;drawWire(w,priorPts,lay);priorPts.push(w._pts)});
  var pulling=uiMode==="wire"||!!wiring||!!(drag&&(drag.kind==="wireDrag"||drag.kind==="wend"));
  state.comps.forEach(function(c){var d=SYM[c.type],sz=sizeOf(c);var tr="translate("+c.x+","+c.y+")";if(c.rot)tr+=" rotate("+c.rot+" "+(sz.w/2)+" "+(sz.h/2)+")";if(c.mir)tr+=" translate("+sz.w+",0) scale(-1,1)";
   var g=el("g",{transform:tr,"data-comp":c.id,cursor:"move"},lay);
@@ -253,7 +262,26 @@ function drawOv(){var lay=document.getElementById("ov170");if(!lay){lay=el("g",{
  if(dockHint&&drag&&drag.kind==="comp"){if(dockHint.ins){var wi0=state.wires.filter(function(x){return x.id===dockHint.ins})[0];if(wi0&&wi0._pts)el("path",{d:wirePath(wi0,[]),fill:"none",stroke:"#00B860","stroke-width":pxW(4,2.5,12),"stroke-opacity":.55},lay)}else if(dockHint.slot){var hs0=dockHint.slot,hw0=ISP(hs0.is);el("rect",{x:hs0.sx-hw0/2,y:hs0.topY-3,width:hw0,height:6,fill:"#00B860","pointer-events":"none"},lay)}else el("circle",{cx:dockHint.x,cy:dockHint.y,r:pxW(9,7,34),fill:"none",stroke:"#00B860","stroke-width":pxW(2,1.4,7),"pointer-events":"none"},lay)}
  if(alignGuide&&drag&&drag.kind==="comp"){if(alignGuide.gy)el("line",{x1:alignGuide.gy.x1,y1:alignGuide.gy.y,x2:alignGuide.gy.x2,y2:alignGuide.gy.y,stroke:"#E91E63","stroke-width":1.2,"stroke-dasharray":"5 4","pointer-events":"none"},lay);if(alignGuide.gx)el("line",{x1:alignGuide.gx.x,y1:alignGuide.gx.y1,x2:alignGuide.gx.x,y2:alignGuide.gx.y2,stroke:"#E91E63","stroke-width":1.2,"stroke-dasharray":"5 4","pointer-events":"none"},lay)}
  if(hoverPort){var hc=findComp(hoverPort.split(".")[0]),hp=hc&&portPos(hoverPort);if(hp){el("circle",{cx:hp.x,cy:hp.y,r:pxW(9,7,34),fill:"none",stroke:"#00B860","stroke-width":pxW(2,1.4,7)},lay);el("circle",{cx:hp.x,cy:hp.y,r:pxW(4.5,4,15),fill:"#1D66AD",stroke:"#111","stroke-width":1.2},lay);var hd=portsOf(hc).filter(function(p){return p.id===hoverPort.split(".")[1]})[0];if(hd)portTag(lay,hp.x,hp.y,hc,hd)}}}
-function portTag(g,x,y,c,p){var t=T(g,x+17,y-11,(window.__plab131?window.__plab131(c,p):String(p.id)),10);t.setAttribute("pointer-events","none");t.setAttribute("fill","#00875A");t.setAttribute("font-weight","700")}
+function portTag(g,x,y,c,p){
+ if(g.hasAttribute("data-port")){
+  var local=T(g,x+17,y-11,window.__plab131(c,p),10);local.setAttribute("fill","#00875A");local.setAttribute("pointer-events","none");return
+ }
+ var start=wiring||(drag&&drag.kind==="wireDrag"?drag.from:null);
+ if(drag&&drag.kind==="wend"){
+  var line=state.wires.find(function(w){return w.id===drag.id});
+  if(line)start=drag.end==="from"?line.to:line.from
+ }
+ var warning=start&&wireAdvice(start,c.id+"."+p.id),color=warning?"#B45309":"#00875A";
+ var text=window.__plab131?window.__plab131(c,p):String(p.id);
+ if(start)text=warning||"接到 "+(c.props.tag||SYM[c.type].nm)+" · "+text;
+ var label=T(g,x,y+(y-view.y<45/view.z?33:-19)/view.z,text,13/view.z,"middle");
+ label.setAttribute("font-size",13/view.z);
+ label.setAttribute("fill",color);label.setAttribute("stroke","white");label.setAttribute("stroke-width",4/view.z);
+ label.setAttribute("paint-order","stroke");label.setAttribute("font-weight","700");label.setAttribute("data-snap250","1");
+ var half=label.getComputedTextLength()/2+6/view.z;
+ label.setAttribute("x",Math.max(view.x+half,Math.min(x,view.x+cv.clientWidth/view.z-half)));
+ if(warning)el("circle",{cx:x,cy:y,r:10/view.z,fill:"none",stroke:color,"stroke-width":3/view.z},g)
+}
 function renderOv(){updateHint();drawOv()}
 /* ================= props panel ================= */
 function renderProps(){var box=document.getElementById("props");box.innerHTML="";if(!sel)return;var h="";
@@ -269,9 +297,18 @@ function renderProps(){var box=document.getElementById("props");box.innerHTML=""
  else if(sel.t==="grp"){var b2=state.groups.filter(function(x){return x.id===sel.id})[0];if(!b2)return;h+='<div class="propbox"><h4>已選：群組框</h4><label class="f">標示（模組名）</label><input type="text" id="pp-gl" value="'+(b2.label||"").replace(/"/g,"&quot;")+'"><div class="row2"><div><label class="f">寬</label><input type="number" id="pp-gw" value="'+b2.w+'" step="20"></div><div><label class="f">高</label><input type="number" id="pp-gh" value="'+b2.h+'" step="20"></div></div></div>'}
  box.innerHTML=h;
  var bind=function(id,fn){var e=document.getElementById(id);if(e)e.addEventListener("input",fn)};
- if(sel.t==="comp"){var c2=findComp(sel.id);bind("pp-st",function(e){c2.props.stations=Math.max(1,Math.min(999,parseInt(e.target.value)||4));render();autosave()});(function(){var pe=document.getElementById("pp-pitch");if(pe)pe.addEventListener("change",function(e){window.__isl.setPitch(c2,parseInt(e.target.value)||30);render();autosave()})})();var _bb=document.getElementById("pp-brand");if(_bb){_bb.addEventListener("input",function(e){c2.props.brand=e.target.value;render();autosave()});document.getElementById("pp-model").addEventListener("input",function(e){c2.props.model=e.target.value;render();autosave()})}bind("pp-txt",function(e){c2.props.text=e.target.value;render();autosave()});bind("pp-fs",function(e){c2.props.size=parseInt(e.target.value)||12;render();autosave()});bind("pp-fc",function(e){c2.props.color=e.target.value;render();autosave()});bind("pp-rlabel",function(e){c2.props.rlabel=e.target.value;render();autosave()});bind("pp-tag",function(e){c2.props.tag=e.target.value;render();autosave()});bind("pp-term",function(e){c2.props.term=e.target.value;render();autosave()});if(ACT[c2.type]){var _cc2=c2.props.calc;bind("pp-cpm",function(e){delete _cc2._d;_cc2.cpm=parseFloat(e.target.value)||0;render();autosave()});bind("pp-bore",function(e){delete _cc2._d;_cc2.bore=parseFloat(e.target.value)||0;render();autosave()});bind("pp-stroke",function(e){delete _cc2._d;_cc2.stroke=parseFloat(e.target.value)||0;render();autosave()})}
+ if(sel.t==="comp"){var c2=findComp(sel.id);bind("pp-st",function(e){c2.props.stations=Math.max(1,Math.min(999,parseInt(e.target.value)||4));render();autosave()});(function(){var pe=document.getElementById("pp-pitch");if(pe)pe.addEventListener("change",function(e){window.__isl.setPitch(c2,parseInt(e.target.value)||30);render();autosave()})})();var _bb=document.getElementById("pp-brand");if(_bb){_bb.addEventListener("input",function(e){c2.props.brand=e.target.value;render();autosave()});document.getElementById("pp-model").addEventListener("input",function(e){c2.props.model=e.target.value;render();autosave()})}bind("pp-txt",function(e){c2.props.text=e.target.value;render();autosave()});bind("pp-fs",function(e){c2.props.size=parseInt(e.target.value)||12;render();autosave()});bind("pp-fc",function(e){c2.props.color=e.target.value;render();autosave()});bind("pp-rlabel",function(e){c2.props.rlabel=e.target.value;render();autosave()});bind("pp-tag",function(e){c2.props.tag=e.target.value;render();autosave()});bind("pp-term",function(e){c2.props.term=e.target.value;render();autosave()});
+  if(ACT[c2.type])["bore","stroke","cpm"].forEach(function(key){
+   var inp=q("pp-"+key);
+   inp.addEventListener("change",function(){
+    var next=Object.assign({},c2.props.calc);next[key]=inp.valueAsNumber;
+    var msg=calcError(next);
+    if(msg){inp.value=c2.props.calc[key];uiAlert(msg);return}
+    delete next._d;c2.props.calc=next;render();autosave()
+   })
+  });
   var accBox=document.getElementById("pp-accs");if(accBox){var redraw=function(){accBox.innerHTML="";c2.props.accessories.forEach(function(a,i){var row=document.createElement("div");row.className="acc-it";var qa=function(t){return String(t||"").replace(/"/g,"&quot;")};row.innerHTML='<input type="text" placeholder="名稱" value="'+qa(a.nm)+'" class="a-nm"><input type="text" placeholder="廠商／品牌" value="'+qa(a.brand)+'" class="a-br" list="dl-brand"><input type="text" placeholder="型號" value="'+qa(a.model)+'" class="a-md"><input type="number" value="'+(a.qty||1)+'" min="1" class="a-q" title="數量"><button class="btn a-x" title="刪除這個配件">×</button>';var ins=row.querySelectorAll("input");ins[0].addEventListener("input",function(e){a.nm=e.target.value;autosave()});ins[1].addEventListener("input",function(e){a.brand=e.target.value;autosave()});ins[2].addEventListener("input",function(e){a.model=e.target.value;autosave()});ins[3].addEventListener("input",function(e){a.qty=parseInt(e.target.value)||1;autosave()});row.querySelector("button").addEventListener("click",function(){c2.props.accessories.splice(i,1);redraw();autosave()});accBox.appendChild(row)})};redraw();document.getElementById("pp-accadd").addEventListener("click",function(){c2.props.accessories.push({nm:"",brand:"",model:"",qty:1});redraw()})}}
- if(sel.t==="wire"){bind("pp-dia",function(e){state.wires.filter(function(x){return x.id===sel.id})[0].dia=e.target.value;render();autosave()})}
+ if(sel.t==="wire"){bind("pp-dia",function(e){var line=state.wires.find(function(x){return x.id===sel.id});if(!setDiameter([line],e.target.value)){e.target.value=line.dia||"";return}render();autosave()})}
  if(sel.t==="bus"){bind("pp-bl",function(e){state.buses.filter(function(x){return x.id===sel.id})[0].label=e.target.value;render();autosave()});bind("pp-blen",function(e){state.buses.filter(function(x){return x.id===sel.id})[0].len=Math.max(60,parseInt(e.target.value)||300);render();autosave()})}
  if(sel.t==="grp"){bind("pp-gl",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].label=e.target.value;render();autosave()});bind("pp-gw",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].w=Math.max(60,parseInt(e.target.value)||200);render();autosave()});bind("pp-gh",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].h=Math.max(60,parseInt(e.target.value)||160);render();autosave()})}}
 /* ================= pointer interactions ================= */
@@ -282,9 +319,57 @@ function bodyAt(w){for(var i=state.comps.length-1;i>=0;i--){var c=state.comps[i]
 function portUsed(ref){return state.wires.some(function(x){return x.from===ref||x.to===ref})||(state.docks||[]).some(function(d){return d.a===ref||d.b===ref})}
 /* 從哪個接點開始拉線：元件本體內的範圍收小，讓本體留給「拖曳移動」 */
 function startPort(w){return nearestPort(w,null,bodyAt(w)?pxW(11,0,11):pxW(13,10,36))}
-/* 拉線時瞄準的接點：先看游標附近的接點；游標在元件本體上時，取該元件離起點最近的空接點 */
-function aimPort(w,excl){var np=nearestPort(w,excl,pxW(26,16,90));if(np&&np.d<=pxW(9,5,30))return np;var b=bodyAt(w);if(!b||(excl&&b.id===String(excl).split(".")[0]))return np;var src=excl?portPos(excl):null,o=src||w,best=null;portsOf(b).forEach(function(p){var ref=b.id+"."+p.id,q=portWorld(b,p),d=Math.hypot(q.x-o.x,q.y-o.y)+(portUsed(ref)?1e4:0);if(!best||d<best.d)best={ref:ref,x:q.x,y:q.y,d:d}});return best||np}
-function addWire(a,b){var dup=state.wires.some(function(x){return(x.from===a&&x.to===b)||(x.from===b&&x.to===a)});if(dup){if(window.__toast)window.__toast("這兩個接點已經連過了");return false}state.wires.push({id:uid(),from:a,to:b,dia:newDia(),rt2:1});return true}
+function routeAll(){
+ state.wires.forEach(function(w){w._pts=null});
+ state.wires.forEach(function(w){w._pts=wirePts(w)})
+}
+function portRole(ref){
+ var parts=ref.split("."),c=findComp(parts[0]),p=parts[1],s=window.__sim;
+ if(!c||!s)return "";
+ var t=s.bt(c.type);
+ if(t==="air_source"||t==="compressor"||isRegulator(c)&&p==="2")return "source";
+ if(isRegulator(c)&&p==="1")return "inlet";
+ if(t==="flowout"||t==="flowin")return p==="1"?"toCylinder":p==="2"?"toValve":"";
+ if(/^silencer|^exh_clean$/.test(t))return "vent";
+ if(s.ACTS[c.type]&&/^[AB]$/.test(p))return "cylinder";
+ if(__v160.isValveC(c))return {"1":"feed","2":"work","4":"work","3":"exhaust","5":"exhaust"}[p]||"";
+ return ""
+}
+function wireAdvice(a,b){
+ var roles=[portRole(a),portRole(b)];
+ if(roles[0]==="source"&&roles[1]==="source")return "注意：兩側都是供氣出口，請確認接法";
+ if(roles.includes("source")&&roles.includes("exhaust"))return "注意：氣源接排氣口，請確認是否雙壓供氣";
+ if(roles.includes("source")&&roles.includes("work"))return "注意：一般供氣請接 1 口";
+ if(roles.includes("source")&&roles.includes("vent"))return "注意：氣源直通消音器會持續漏氣";
+ if(roles.includes("cylinder")&&(roles.includes("feed")||roles.includes("exhaust")))return "注意：氣缸通常接 2 或 4 工作口";
+ if(roles.includes("vent")&&(roles.includes("work")||roles.includes("feed")))return "注意：消音器通常接排氣口";
+ if(roles.includes("toValve")&&roles.includes("cylinder")||roles.includes("toCylinder")&&roles.includes("work"))return "注意：調速閥 1 接氣缸，2 接方向閥";
+ return ""
+}
+function aimPort(w,excl){
+ var np=nearestPort(w,excl,pxW(26,16,90));
+ if(np&&np.d<=pxW(9,5,30))return np;
+ var b=bodyAt(w);if(!b||b.id===String(excl).split(".")[0])return np;
+ var src=excl&&portPos(excl),role=excl&&portRole(excl),best=null;
+ var match={source:["feed","inlet"],feed:["source"],inlet:["source"],cylinder:["work","toCylinder"],
+  work:["cylinder","toValve"],toCylinder:["cylinder"],toValve:["work"],exhaust:["vent"],vent:["exhaust"]};
+ portsOf(b).forEach(function(p){
+  var ref=b.id+"."+p.id,q=portWorld(b,p);
+  if(src&&Math.hypot(q.x-src.x,q.y-src.y)<16)return;
+  var d=Math.hypot(q.x-w.x,q.y-w.y),score=d+(portUsed(ref)?200:0);
+  if(role&&match[role].includes(portRole(ref)))score-=500;
+  if(src&&wireAdvice(excl,ref))score+=1000;
+  if(!best||score<best.score)best={ref:ref,x:q.x,y:q.y,d:d,score:score}
+ });
+ return best||np
+}
+function canWire(a,b,skip){
+ if(a.split(".")[0]===b.split(".")[0]){uiAlert("同一元件的接點不能互連");return false}
+ if(state.wires.some(function(w){return w!==skip&&((w.from===a&&w.to===b)||(w.from===b&&w.to===a))})){uiAlert("這兩個接點已經連過了");return false}
+ var warning=wireAdvice(a,b);if(warning)uiAlert(warning+"（可按 Ctrl+Z 復原）");
+ return true
+}
+function addWire(a,b){if(!canWire(a,b))return false;state.wires.push({id:uid(),from:a,to:b,dia:newDia(),rt2:1});return true}
 /* 新管線的管徑：工具列「管徑」選的值 */
 function newDia(){return lsGet("pt170_dia")||""}
 function nearestWire(w,tol){var best=null;state.wires.forEach(function(x){var P=x._pts;if(!P)return;for(var i=0;i<P.length-1;i++){var d=distToSeg(w,P[i],P[i+1]);if(d<=tol&&(!best||d<best.d))best={id:x.id,seg:i,d:d}}});return best}
@@ -375,7 +460,7 @@ cv.addEventListener("pointerup",function(ev){
  dockHint=null;
  if(drag&&drag.kind==="comp"){var c=findComp(drag.id);if(c)settleComp(c);autosave()}
  if(drag&&drag.kind==="wend"){var w6=state.wires.filter(function(x){return x.id===drag.id})[0];var np6=w6?aimPort(evtW(ev),drag.end==="from"?w6.to:w6.from):null;if(np6&&window.__islPref131&&window.__islPref131(evtW(ev),np6))np6=null;
-  if(w6&&np6){var otherRef=drag.end==="from"?w6.to:w6.from;if(np6.ref!==otherRef){w6[drag.end]=np6.ref;w6.route=null}}
+  if(w6&&np6){var otherRef=drag.end==="from"?w6.to:w6.from;if(w6[drag.end]!==np6.ref&&canWire(otherRef,np6.ref,w6)){w6[drag.end]=np6.ref;w6.route=null;w6.rt2=1}}
   if(w6&&!np6){var wp6=evtW(ev);for(var qi6=0;qi6<state.comps.length;qi6++){var nq6=state.comps[qi6];if(nq6.rot||nq6.mir)continue;
    if(nq6.type==="island"){var Wi6=24+(nq6.props.stations||4)*ISP(nq6);var ix6=wp6.x-nq6.x,iy6=wp6.y-nq6.y;if(ix6>3&&ix6<Wi6-3&&iy6>-14&&iy6<80){var lns6b=ISLY(nq6),bl6=0;for(var li6=1;li6<3;li6++)if(Math.abs(iy6-lns6b[li6])<Math.abs(iy6-lns6b[bl6]))bl6=li6;if(window.__tapLine130)bl6=window.__tapLine130(drag.end==="from"?w6.to:w6.from,bl6);if(!nq6.props.taps)nq6.props.taps=[];var tp6={id:"t"+uid(),dx:(window.__alignTap132?window.__alignTap132(nq6,drag.end==="from"?w6.to:w6.from,ix6):snap(ix6)),line:bl6};nq6.props.taps.push(tp6);var refI6=nq6.id+"."+tp6.id;var othI6=drag.end==="from"?w6.to:w6.from;if(refI6!==othI6){w6[drag.end]=refI6;w6.route=null}break}continue}
    if(nq6.type!=="note")continue;var nsz6=sizeOf(nq6);var lx6=wp6.x-nq6.x,ly6=wp6.y-nq6.y;if(lx6<-8||lx6>nsz6.w+8||ly6<-8||ly6>nsz6.h+8)continue;lx6=Math.max(0,Math.min(nsz6.w,lx6));ly6=Math.max(0,Math.min(nsz6.h,ly6));var dT6=ly6,dB6=nsz6.h-ly6,dL6=lx6,dR6=nsz6.w-lx6;var mn6=Math.min(dT6,dB6,dL6,dR6);var sd6,pm6;if(mn6===dT6){sd6="t";pm6=Math.round(lx6/nsz6.w*1000)}else if(mn6===dB6){sd6="b";pm6=Math.round(lx6/nsz6.w*1000)}else if(mn6===dL6){sd6="l";pm6=Math.round(ly6/nsz6.h*1000)}else{sd6="r";pm6=Math.round(ly6/nsz6.h*1000)}var refW6=nq6.id+".e:"+sd6+":"+pm6;var othW6=drag.end==="from"?w6.to:w6.from;if(refW6!==othW6){w6[drag.end]=refW6;w6.route=null}break}}
@@ -400,7 +485,12 @@ function trySnapToIsland(c){var sz=sizeOf(c),best=findIslandSlot(c);if(best){c.x
 document.addEventListener("keydown",function(ev){if(ev.target.tagName==="INPUT"||ev.target.tagName==="TEXTAREA"||ev.target.tagName==="SELECT")return;if(ev.key&&ev.key.slice(0,5)==="Arrow"){var ids0=(selMulti&&selMulti.comps&&selMulti.comps.length)?selMulti.comps.slice():(sel&&sel.t==="comp"?[sel.id]:[]);if(ids0.length){var st0=ev.shiftKey?20:2;var dx0=(ev.key==="ArrowRight"?1:ev.key==="ArrowLeft"?-1:0)*st0,dy0=(ev.key==="ArrowDown"?1:ev.key==="ArrowUp"?-1:0)*st0;ids0.forEach(function(id0){var c0=findComp(id0);if(c0){c0.x+=dx0;c0.y+=dy0}});render();nudgeSave();ev.preventDefault();return}}if((ev.ctrlKey||ev.metaKey)&&(ev.key==="d"||ev.key==="D")){if((selMulti&&selMulti.comps&&selMulti.comps.length)||(sel&&sel.t==="comp")){copySel();pasteClip()}ev.preventDefault();return}if(ev.key==="Delete"){delSel();ev.preventDefault()}/* v1.5.0：只有 Delete 會刪除，Backspace 不刪（避免在輸入框外誤刪） */
 if(ev.key===" ")spaceDown=true;
 if((ev.ctrlKey||ev.metaKey)&&(ev.key==="c"||ev.key==="C")){copySel();ev.preventDefault()}
-if((ev.ctrlKey||ev.metaKey)&&(ev.key==="v"||ev.key==="V")){pasteClip(cv.matches(":hover")?mouseW:null);ev.preventDefault()}if(ev.key==="Escape"){if(exportMode){endExportSelect();mqDiv.style.display="none"}wiring=null;uiMode="";selMulti=null;hideCtx();document.getElementById("b-wire").classList.remove("on");render()}
+if((ev.ctrlKey||ev.metaKey)&&(ev.key==="v"||ev.key==="V")){pasteClip(cv.matches(":hover")?mouseW:null);ev.preventDefault()}
+if(ev.key==="Escape"){
+ if(exportMode){endExportSelect();mqDiv.style.display="none"}
+ if(drag&&(drag.kind==="wireDrag"||drag.kind==="wend"))drag=null;
+ hoverPort=hoverIsl=wiring=null;uiMode="";selMulti=null;hideCtx();document.getElementById("b-wire").classList.remove("on");render()
+}
 if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&(ev.key==="z"||ev.key==="Z")){ev.preventDefault();undo()}
 else if(((ev.ctrlKey||ev.metaKey)&&(ev.key==="y"||ev.key==="Y"))||((ev.ctrlKey||ev.metaKey)&&ev.shiftKey&&(ev.key==="z"||ev.key==="Z"))){ev.preventDefault();redo()}});
 addEventListener("keyup",function(ev){if(ev.key===" ")spaceDown=false});
@@ -421,7 +511,7 @@ function showPalMenu(type,cx,cy){var d=SYM[type];if(!d)return;var td=typeDefault
  palMenu.querySelector("#pm-clear").addEventListener("click",function(){delete typeDefaults[type];saveTypeDefaults();hidePalMenu()})}
 function escq(v){return String(v==null?"":v).replace(/"/g,"&quot;")}
 function escH(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}/* v1.6.3：放進 innerHTML 前一律轉義 */
-function showCompMenu(cid,cx,cy){var c=findComp(cid);if(!c)return;palMenu._lastCM={cid:cid,cx:cx,cy:cy};var d=SYM[c.type];var isAct=!!ACT[c.type];var cal=c.props.calc||{};
+function showCompMenu(cid,cx,cy){var c=findComp(cid);if(!c)return;palMenu._lastCM={cid:cid,cx:cx,cy:cy};var d=SYM[c.type];var isAct=!!ACT[c.type];var cal=c.props.calc||{bore:20,rod:8,stroke:100,cpm:10};
  var h='<div style="font-weight:600;margin-bottom:6px">'+(c.no?c.no+". ":"")+d.nm+' — 資料輸入</div>';
  if(c.type==="note"){
   h+='<label class="f">註記內容</label><input type="text" id="cm-ntxt" value="'+escq(c.props.text)+'" style="width:100%;margin-bottom:6px">';
@@ -434,11 +524,31 @@ function showCompMenu(cid,cx,cy){var c=findComp(cid);if(!c)return;palMenu._lastC
  h+='<div style="display:flex;gap:6px;margin-bottom:6px"><div><label class="f">標籤</label><input type="text" id="cm-tag" value="'+escq(c.props.tag)+'" style="width:100%"></div><div><label class="f">站位</label><input type="text" id="cm-station" value="'+escq(c.props.station)+'" style="width:100%"></div></div>';
    if(c.type==="blank"){h+='<label class="f">中間文字</label><input type="text" id="cm-btxt" value="'+escq(c.props.text)+'" placeholder="顯示於方框中央" style="width:100%;margin-bottom:6px">';h+='<div style="display:flex;gap:6px;margin-bottom:6px"><div><label class="f">字級 px</label><input type="number" id="cm-bfs" min="8" max="40" value="'+(c.props.size||10)+'" style="width:100%"></div><div><label class="f">顏色</label><input type="color" id="cm-bfc" value="'+(c.props.color||"#2C2C2B")+'" style="width:100%"></div></div>';var fb9=c.props.font||"";var fops2=[["","預設（Arial / Noto Sans TC）"],["Microsoft JhengHei","微軟正黑體"],["DFKai-SB","標楷體"],["Courier New","Courier 等寬"],["Times New Roman","Times"]];h+='<label class="f">字體</label><select id="cm-bff" style="width:100%;margin-bottom:6px">'+fops2.map(function(o9){return '<option value="'+o9[0]+'"'+(fb9===o9[0]?" selected":"")+'>'+o9[1]+'</option>'}).join("")+'</select>'}
  }
- if(isAct){h+='<div style="display:flex;gap:6px;margin-bottom:6px"><div><label class="f">缸徑</label><input type="number" id="cm-bore" value="'+(cal.bore||"")+'" style="width:100%"></div><div><label class="f">桿徑</label><input type="number" id="cm-rod" value="'+(cal.rod||"")+'" style="width:100%"></div></div><div style="display:flex;gap:6px;margin-bottom:6px"><div><label class="f">行程</label><input type="number" id="cm-stroke" value="'+(cal.stroke||"")+'" style="width:100%"></div><div><label class="f">次/分</label><input type="number" id="cm-cpm" value="'+(cal.cpm||"")+'" style="width:100%"></div></div>'}
+ if(isAct)h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+[["bore","缸徑"],["rod","桿徑"],["stroke","行程"],["cpm","次/分"]].map(function(pair){
+  return '<label class="f">'+pair[1]+'<input type="number" step="any" id="cm-'+pair[0]+'" value="'+escq(cal[pair[0]])+'" style="width:100%"></label>'
+ }).join("")+'</div>';
  h+='<div class="btnrow" style="margin-top:8px;display:flex;gap:6px"><button class="btn pri" id="cm-ok">套用</button><button class="btn" id="cm-x">取消</button></div>';
+ var reg=isRegulator(c);
+ if(reg)h=h.replace('<div class="btnrow"','<label class="f">出口設定 bar（留白跟隨氣源）</label><input type="number" id="cm-pset" min="0.1" max="10" step="0.1" value="'+escq(c.props.pset180)+'"><div class="btnrow"');
  palMenu.innerHTML=h;palMenu.style.left=Math.min(cx,innerWidth-256)+"px";palMenu.style.top=Math.min(cy,innerHeight-340)+"px";palMenu.style.display="block";
+ palMenu.style.maxHeight="85vh";palMenu.style.overflowY="auto";
+ var nextCalc;
+ palMenu.querySelector("#cm-ok").addEventListener("click",function(ev){
+  var message="";
+  if(isAct){
+   nextCalc=Object.assign({},cal);
+   ["bore","rod","stroke","cpm"].forEach(function(k){nextCalc[k]=q("cm-"+k).valueAsNumber});
+   message=calcError(nextCalc)
+  }
+  if(reg){
+   var inp=q("cm-pset");
+   if(inp.validity.badInput||inp.value&&!validBar(inp.valueAsNumber))message="調壓設定須大於 0 且不超過 10 bar";
+   else if(inp.value)c.props.pset180=inp.valueAsNumber;else delete c.props.pset180
+  }
+  if(message){ev.stopImmediatePropagation();uiAlert(message)}
+ },true);
  palMenu.querySelector("#cm-ok").addEventListener("click",function(){if(c.type==="note"){c.props.text=palMenu.querySelector("#cm-ntxt").value;c.props.size=Math.max(8,Math.min(72,parseFloat(palMenu.querySelector("#cm-nfs").value)||12));c.props.color=palMenu.querySelector("#cm-nfc").value;c.props.font=palMenu.querySelector("#cm-nff").value;hidePalMenu();render();autosave();return}c.props.brand=palMenu.querySelector("#cm-brand").value.trim();c.props.model=palMenu.querySelector("#cm-model").value.trim();c.props.tag=palMenu.querySelector("#cm-tag").value.trim();c.props.station=palMenu.querySelector("#cm-station").value.trim();if(c.type==="blank"){c.props.text=palMenu.querySelector("#cm-btxt").value;c.props.size=Math.max(8,Math.min(40,parseFloat(palMenu.querySelector("#cm-bfs").value)||10));c.props.color=palMenu.querySelector("#cm-bfc").value;c.props.font=palMenu.querySelector("#cm-bff").value}
-  if(isAct){c.props.calc={bore:parseFloat(palMenu.querySelector("#cm-bore").value)||cal.bore||20,rod:parseFloat(palMenu.querySelector("#cm-rod").value)||cal.rod||8,stroke:parseFloat(palMenu.querySelector("#cm-stroke").value)||cal.stroke||100,cpm:parseFloat(palMenu.querySelector("#cm-cpm").value)||cal.cpm||10}}
+  if(isAct){if(["bore","rod","stroke","cpm"].some(function(k){return cal[k]!==nextCalc[k]}))delete nextCalc._d;c.props.calc=nextCalc}
   hidePalMenu();render();autosave()});
  palMenu.querySelector("#cm-x").addEventListener("click",hidePalMenu)}
 function alignMulti(mode){if(!selMulti||!selMulti.comps||selMulti.comps.length<2)return;var cs=selMulti.comps.map(findComp).filter(Boolean);if(cs.length<2)return;if(mode==="h"){var cy0=cs[0].y+sizeOf(cs[0]).h/2;cs.forEach(function(c){c.y=snap(cy0-sizeOf(c).h/2)})}else if(mode==="v"){var cx0=cs[0].x+sizeOf(cs[0]).w/2;cs.forEach(function(c){c.x=snap(cx0-sizeOf(c).w/2)})}else if(mode==="dh"){if(cs.length<3)return;cs.sort(function(a,b){return(a.x+sizeOf(a).w/2)-(b.x+sizeOf(b).w/2)});var a0=cs[0].x+sizeOf(cs[0]).w/2,b0=cs[cs.length-1].x+sizeOf(cs[cs.length-1]).w/2;for(var i=1;i<cs.length-1;i++){cs[i].x=snap(a0+(b0-a0)*i/(cs.length-1)-sizeOf(cs[i]).w/2)}}else if(mode==="dv"){if(cs.length<3)return;cs.sort(function(a,b){return(a.y+sizeOf(a).h/2)-(b.y+sizeOf(b).h/2)});var a1=cs[0].y+sizeOf(cs[0]).h/2,b1=cs[cs.length-1].y+sizeOf(cs[cs.length-1]).h/2;for(var i=1;i<cs.length-1;i++){cs[i].y=snap(a1+(b1-a1)*i/(cs.length-1)-sizeOf(cs[i]).h/2)}}render();autosave();pushHist()}
@@ -452,14 +562,40 @@ function showMultiMenu(cx,cy){if(!selMulti)return;palMenu._lastCM=null;var nc=se
  if(nw){h+='<label class="f">管徑（管線）</label><select id="mm-dia" style="width:100%;margin-bottom:6px"><option value="">（不變更）</option>'+["φ12","φ10","φ8","φ6","φ4","真空φ6","真空φ4"].map(function(o){return '<option>'+o+'</option>'}).join("")+'</select>'}
  if(nc>=2){h+='<label class="f">排版（立即生效）</label><div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap"><button class="btn" type="button" data-m="h" onclick="__align(this.dataset.m)">水平對齊</button><button class="btn" type="button" data-m="v" onclick="__align(this.dataset.m)">垂直對齊</button><button class="btn" type="button" data-m="dh" onclick="__align(this.dataset.m)">水平等距</button><button class="btn" type="button" data-m="dv" onclick="__align(this.dataset.m)">垂直等距</button></div>'}h+='<div class="btnrow" style="margin-top:8px;display:flex;gap:6px"><button class="btn pri" id="mm-ok">套用到所選</button><button class="btn" id="mm-x">取消</button></div>';
  palMenu.innerHTML=h;palMenu.style.left=Math.min(cx,innerWidth-256)+"px";palMenu.style.top=Math.min(cy,innerHeight-360)+"px";palMenu.style.display="block";
- palMenu.querySelector("#mm-ok").addEventListener("click",function(){var gv=function(id){var e2=palMenu.querySelector(id);return e2?e2.value.trim():""};var vb=gv("#mm-brand"),vm=gv("#mm-model"),vt=gv("#mm-tag"),vs=gv("#mm-station");var bo=parseFloat(gv("#mm-bore"))||0,ro=parseFloat(gv("#mm-rod"))||0,st2=parseFloat(gv("#mm-stroke"))||0,cp=parseFloat(gv("#mm-cpm"))||0;
-  selMulti.comps.forEach(function(id){var c=findComp(id);if(!c)return;if(vb)c.props.brand=vb;if(vm)c.props.model=vm;if(vt)c.props.tag=vt;if(vs)c.props.station=vs;if(ACT[c.type]&&(bo||ro||st2||cp)){var cal=c.props.calc||{bore:20,rod:8,stroke:100,cpm:10};c.props.calc={bore:bo||cal.bore,rod:ro||cal.rod,stroke:st2||cal.stroke,cpm:cp||cal.cpm}}});
-  var dve=palMenu.querySelector("#mm-dia");if(dve&&dve.value){selMulti.wires.forEach(function(id){var w=state.wires.filter(function(x){return x.id===id})[0];if(w)w.dia=dve.value})}
+ palMenu.querySelector("#mm-ok").addEventListener("click",function(){var gv=function(id){var e2=palMenu.querySelector(id);return e2?e2.value.trim():""};var vb=gv("#mm-brand"),vm=gv("#mm-model"),vt=gv("#mm-tag"),vs=gv("#mm-station");
+  var edits={},pending=new Map();
+  ["bore","rod","stroke","cpm"].forEach(function(k){var v=gv("#mm-"+k);if(v!=="")edits[k]=Number(v)});
+  if(Object.keys(edits).length)for(var id of selMulti.comps){
+   var item=findComp(id);if(!item||!ACT[item.type])continue;
+   var next=Object.assign({bore:20,rod:8,stroke:100,cpm:10},item.props.calc,edits),msg=calcError(next);
+   if(msg){uiAlert("未套用："+msg);return}delete next._d;pending.set(item,next)
+  }
+  var dve=palMenu.querySelector("#mm-dia");
+  if(dve&&dve.value&&!setDiameter(state.wires.filter(function(w){return selMulti.wires.includes(w.id)}),dve.value))return;
+  selMulti.comps.forEach(function(id){var c=findComp(id);if(!c)return;if(vb)c.props.brand=vb;if(vm)c.props.model=vm;if(vt)c.props.tag=vt;if(vs)c.props.station=vs;if(pending.has(c))c.props.calc=pending.get(c)});
   hidePalMenu();render();autosave()});
  palMenu.querySelector("#mm-x").addEventListener("click",hidePalMenu)}
 var ctxDiv=document.createElement("div");ctxDiv.id="ctxmenu";ctxDiv.style.cssText="display:none;position:fixed;z-index:100;background:#fff;border:1px solid #d5d3d0;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:10px;width:216px;font-size:12px";document.body.appendChild(ctxDiv);
 function hideCtx(){ctxDiv.style.display="none"}
 document.addEventListener("pointerdown",function(e){if(e.target.closest&&e.target.closest("#b-undo,#b-redo"))return;if(!ctxDiv.contains(e.target))hideCtx()});
+function setDiameter(lines,dia){
+ if(lines.some(function(w){return pipeError(Object.assign({},w,{dia:dia}))})){uiAlert("管徑與設定內徑衝突，未套用");return false}
+ lines.forEach(function(w){w.dia=dia});return true
+}
+function pipeDimensions(w){
+ var m=/(\d+(?:\.\d+)?)\s*(?:[xX×*]\s*(\d+(?:\.\d+)?))?/.exec(w.dia||"");
+ return {od:m?+m[1]:6,id:w.innerMm!=null?w.innerMm:m&&m[2]?+m[2]:null}
+}
+function pipeError(w){
+ var d=pipeDimensions(w);
+ if(w.lengthM!=null&&(!Number.isFinite(w.lengthM)||w.lengthM<=0))return "實際管長須大於 0";
+ if(!Number.isFinite(d.od)||d.od<=0||d.id!=null&&(!Number.isFinite(d.id)||d.id<=0||d.id>=d.od))return "管徑須大於 0，內徑須小於外徑";
+ return ""
+}
+function pipeSpec(w){
+ var d=pipeDimensions(w),z=window.__sel180,L=w.lengthM||z.opt().lb/2,t=z.tube(d.od,L,d.id);
+ return {L:L,t:t,ml:Math.PI*t.id*t.id*L/4}
+}
 function showWireMenu(wid,cx,cy){var w=state.wires.filter(function(x){return x.id===wid})[0];if(!w)return;ctxDiv._lastWM={wid:wid,cx:cx,cy:cy};
  var cols=[["","依管徑自動"],["#1565C0","藍"],["#2E7D32","綠"],["#E65100","橘"],["#8E24AA","紫"],["#C62828","紅"],["#00838F","青"],["#6D4C41","棕"],["#111111","黑"]];
  var h='<div style="font-weight:600;margin-bottom:6px">管線設定</div><div style="margin-bottom:4px;color:#7D7A75">類型</div><select id="cx-hose" style="width:100%;margin-bottom:8px"><option value=""'+(w.hose?"":" selected")+'>氣管（實線）</option><option value="1"'+(w.hose?" selected":"")+'>膠管（粗虛線）</option></select><div style="margin-bottom:4px;color:#7D7A75">顏色</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;align-items:center">';
@@ -467,12 +603,30 @@ function showWireMenu(wid,cx,cy){var w=state.wires.filter(function(x){return x.i
  h+='<input type="color" id="cx-col" value="'+(w.color||"#111111")+'" style="width:26px;height:24px;padding:0;border:none;cursor:pointer" title="自選顏色"></div>';
  h+='<div style="margin-bottom:4px;color:#7D7A75">管徑標註（顯示於線旁）</div><select id="cx-dia" style="width:100%"><option value="">（不標註）</option>'+["φ12","φ10","φ8","φ6","φ4","真空φ6","真空φ4"].map(function(o){return '<option'+(w.dia===o?" selected":"")+'>'+o+'</option>'}).join("")+'</select>';
  h+='<input type="text" id="cx-dia2" placeholder="自填，例：9 或 φ9×6.5" style="width:100%;margin-top:4px">';h+='<div style="margin:8px 0 4px;color:#7D7A75">線上文字（顯示於線旁）</div><input type="text" id="cx-txt" value="'+escq(w.label)+'" placeholder="例：主膠路 / PU 膠管" style="width:100%">';
- ctxDiv.innerHTML=h;ctxDiv.style.left=Math.min(cx,innerWidth-232)+"px";ctxDiv.style.top=Math.min(cy,innerHeight-200)+"px";ctxDiv.style.display="block";
+ h+='<div id="pipe240"><label>實際管長 m<input id="pipe-l" type="number" step="any" placeholder="預設" style="width:100%"></label><label>內徑 mm<input id="pipe-i" type="number" step="any" placeholder="依管徑估算" style="width:100%"></label><small id="pipe-info"></small></div>';
+ ctxDiv.innerHTML=h;ctxDiv.style.left=Math.min(cx,innerWidth-232)+"px";ctxDiv.style.top=Math.max(4,Math.min(cy,innerHeight-520))+"px";ctxDiv.style.display="block";
+ ctxDiv.style.maxHeight="85vh";ctxDiv.style.overflowY="auto";
+ function syncPipe(){
+  q("pipe240").hidden=!!w.hose;
+  q("pipe-l").value=w.lengthM||"";q("pipe-i").value=w.innerMm||"";
+  q("cx-dia").value=w.dia||"";q("cx-dia2").value=q("cx-dia").selectedIndex<0?w.dia:"";
+  var s=pipeSpec(w);q("pipe-info").textContent=s.L+" m · 內徑 "+s.t.id+" mm · "+s.ml.toFixed(1)+" mL"
+ }
+ function setPipe(key,value){
+  var next=Object.assign({},w);next[key]=value;
+  var msg=pipeError(next);
+  if(msg)uiAlert(msg);else{if(value==null)delete w[key];else w[key]=value;render();autosave()}
+  syncPipe()
+ }
+ syncPipe();
+ [["pipe-l","lengthM"],["pipe-i","innerMm"]].forEach(function(pair){
+  q(pair[0]).onchange=function(){setPipe(pair[1],this.value===""&&!this.validity.badInput?null:this.valueAsNumber)}
+ });
  ctxDiv.querySelectorAll("[data-col]").forEach(function(d){d.addEventListener("click",function(){var v=d.getAttribute("data-col");if(v)w.color=v;else delete w.color;render();autosave();showWireMenu(wid,cx,cy)})});
  ctxDiv.querySelector("#cx-col").addEventListener("input",function(e){w.color=e.target.value;render();autosave()});
- ctxDiv.querySelector("#cx-dia").addEventListener("change",function(e){w.dia=e.target.value;render();autosave()});
- ctxDiv.querySelector("#cx-dia2").addEventListener("change",function(e){var v=e.target.value.trim();if(v&&/^[0-9.]/.test(v))v="φ"+v;w.dia=v;render();autosave()});
- ctxDiv.querySelector("#cx-hose").addEventListener("change",function(e){if(e.target.value){w.hose=true;if(!w.color)w.color="#C77800"}else delete w.hose;render();autosave()});
+ q("cx-dia").onchange=function(){setPipe("dia",this.value)};
+ q("cx-dia2").onchange=function(){var v=this.value.trim();if(/^[0-9.]/.test(v))v="φ"+v;setPipe("dia",v)};
+ q("cx-hose").onchange=function(){if(this.value){w.hose=true;if(!w.color)w.color="#C77800"}else delete w.hose;syncPipe();render();autosave()};
  ctxDiv.querySelector("#cx-txt").addEventListener("change",function(e){var v=e.target.value.trim();if(v)w.label=v;else delete w.label;render();autosave()});
  if(!ctxDiv._kd){ctxDiv._kd=1;ctxDiv.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.tagName==="INPUT"){e.preventDefault();e.target.dispatchEvent(new Event("change"))}})}}
 cv.addEventListener("contextmenu",function(ev){if(selMulti&&(selMulti.comps.length||selMulti.wires.length)){ev.preventDefault();showMultiMenu(ev.clientX,ev.clientY);return}
@@ -558,7 +712,40 @@ function migrate(o){if(!o.schemaVersion)o.schemaVersion=1;if(o.schemaVersion<2){
 function unsafeIds(o){var bad=/[<>"'&`]/,f=false;if(!o||typeof o!=="object")return false;["comps","wires","buses","groups","notes","docks"].forEach(function(k){var a=o[k];if(!Array.isArray(a))return;a.forEach(function(x){if(!x||typeof x!=="object")return;["id","from","to","a","b","type"].forEach(function(q){if(x[q]!=null&&bad.test(String(x[q])))f=true})})});return f}
 function loadState(o,keepView){if(unsafeIds(o)){try{uiAlert("這份圖面的元件代號含有不允許的字元（< > \" ' & `），為了安全沒有開啟。")}catch(e){}return}state=migrate(o);if(window.__mig190)window.__mig190(state);sel=null;selMulti=null;wiring=null;drag=null;hoverPort=null;hoverIsl=null;dockHint=null;alignGuide=null;renumber();syncUIFromMeta();render();refreshBOM();refreshAir();if(!keepView)fitView();pushHist()}
 function syncMetaFromUI(){state.meta.name=q("m-name").value;state.meta.ver=q("m-ver").value;state.meta.date=q("m-date").value}
-function syncUIFromMeta(){q("m-name").value=state.meta.name||"";q("m-ver").value=state.meta.ver||"";q("m-date").value=state.meta.date||""}
+function syncUIFromMeta(){q("m-name").value=state.meta.name||"";q("m-ver").value=state.meta.ver||"";q("m-date").value=state.meta.date||"";q("air-p").value=workingBar()}
+function workingBar(){return state.meta.airBar==null?5:state.meta.airBar}
+function validBar(p){return Number.isFinite(p)&&p>0&&p<=10}
+function isRegulator(c){return /^(frl|frl_e|fr2|regulator|regline|itv|energy)$/.test(window.__sim.bt(c.type))}
+function calcError(k){
+ if(!Number.isFinite(k.bore)||k.bore<=0)return "缸徑必須大於 0";
+ if(!Number.isFinite(k.rod)||k.rod<0||k.rod>=k.bore)return "桿徑須 ≥ 0 且小於缸徑";
+ if(!Number.isFinite(k.stroke)||k.stroke<=0)return "行程必須大於 0";
+ if(!Number.isFinite(k.cpm)||k.cpm<0)return "每分鐘次數須 ≥ 0";
+ return ""
+}
+function engineeringError(c){
+ var p=c.props,kg=p.load&&p.load.kg;
+ if(kg!=null&&(!Number.isFinite(kg)||kg<0))return "負載須 ≥ 0";
+ if(p.simT!=null&&(!Number.isFinite(p.simT)||p.simT<=0))return "行程時間必須大於 0";
+ if(p.pset180!=null&&!validBar(p.pset180))return "出口壓力超出範圍";
+ if(p.qn180!=null&&(!Number.isFinite(p.qn180)||p.qn180<=0))return "閥流量須大於 0";
+ return ACT[c.type]&&p.calc?calcError(p.calc):""
+}
+function loadLimit(c){
+ var k=c.props.calc,mt=(c.props.load||{}).mt;
+ return k&&k.stroke/window.__sim.actT(c)>500?40:window.__loadLim(mt)
+}
+function setWorkingBar(inp){
+ var p=inp.valueAsNumber;
+ if(!validBar(p)){
+  inp.value=workingBar();uiAlert("工作壓力須大於 0 且不超過 10 bar，已保留原設定。");return
+ }
+ if(inp!==q("air-p"))q("air-p").value=p;
+ var simBar=document.querySelector('#phys180-b [data-p="bar"]');
+ if(simBar&&simBar!==inp)simBar.value=p;
+ if(p!==workingBar()){state.meta.airBar=p;autosave()}
+ calcAir()
+}
 ["m-name","m-ver","m-date"].forEach(function(id){q(id).addEventListener("input",function(){syncMetaFromUI();autosave()})});
 var asTimer=null;var hist=[],histK=[],hptr=-1,histLock=false;
 function pushHist(){if(histLock)return;var hk=JSON.stringify(state,function(k,v){return k==="_pts"?undefined:v});if(histK[hptr]===hk)return;hist=hist.slice(0,hptr+1);histK=histK.slice(0,hptr+1);hist.push(JSON.stringify(state));histK.push(hk);if(hist.length>100){hist.shift();histK.shift()}hptr=hist.length-1}
@@ -569,21 +756,79 @@ function keepSel(f){var s=sel,m=selMulti;f();var hasW=function(id){return state.
 function undo(){if(hptr>0){hptr--;histLock=true;keepSel(function(){loadState(JSON.parse(hist[hptr]),true)});histLock=false;try{lsSet("gpdo_auto",serialize())}catch(e){}keepDlg()}}
 function redo(){if(hptr<hist.length-1){hptr++;histLock=true;keepSel(function(){loadState(JSON.parse(hist[hptr]),true)});histLock=false;try{lsSet("gpdo_auto",serialize())}catch(e){}keepDlg()}}
 function keepDlg(){try{if(palMenu.style.display==="block"&&palMenu._lastCM){if(findComp(palMenu._lastCM.cid)){palMenu._noHide=true;showCompMenu(palMenu._lastCM.cid,palMenu._lastCM.cx,palMenu._lastCM.cy);setTimeout(function(){palMenu._noHide=false},300)}else palMenu.style.display="none"}if(ctxDiv.style.display==="block"&&ctxDiv._lastWM){var w9=state.wires.filter(function(x){return x.id===ctxDiv._lastWM.wid})[0];if(w9)showWireMenu(ctxDiv._lastWM.wid,ctxDiv._lastWM.cx,ctxDiv._lastWM.cy);else ctxDiv.style.display="none"}}catch(e){}}
-function autosave(){gpdoDirty=true;pushHist();clearTimeout(asTimer);asTimer=setTimeout(function(){try{lsSet("gpdo_auto",serialize())}catch(e){}},400)}
+function flushAuto(){clearTimeout(asTimer);asTimer=null;lsSet("gpdo_auto",serialize())}
+function autosave(){gpdoDirty=true;pushHist();clearTimeout(asTimer);asTimer=setTimeout(flushAuto,400)}
+window.addEventListener("pagehide",function(){if(asTimer)flushAuto()});
 function lsMap(){try{return JSON.parse(lsGet("gpdo_saves")||"{}")}catch(e){return{}}}
-function refreshSaves(){var m=lsMap(),box=q("savelist");box.innerHTML="";var ks=Object.keys(m);if(!ks.length){box.innerHTML='<div class="it" style="color:#999">（尚無存檔）</div>';return}ks.forEach(function(k){var it=document.createElement("div");it.className="it";it.innerHTML='<span>'+k+' <span style="color:#999">'+new Date(m[k].ts).toLocaleString()+'</span></span><span><button class="btn" style="padding:2px 8px">讀取</button> <button class="btn" style="padding:2px 8px">刪除</button></span>';var bs=it.querySelectorAll("button");bs[0].addEventListener("click",function(){loadState(JSON.parse(m[k].data))});bs[1].addEventListener("click",function(){var mm=lsMap();delete mm[k];try{lsSet("gpdo_saves",JSON.stringify(mm))}catch(e){}refreshSaves()});box.appendChild(it)})}
-q("b-save-local").addEventListener("click",function(){gpdoDirty=false;syncMetaFromUI();var nm=state.meta.name||"未命名";var mm=lsMap();mm[nm]={ts:Date.now(),data:serialize()};try{lsSet("gpdo_saves",JSON.stringify(mm));refreshSaves();uiAlert("已儲存："+nm)}catch(e){openModal("儲存內容（此環境無法寫入瀏覽器儲存，請複製保存）",serialize(),"")}});
+function refreshSaves(){
+ var m=lsMap(),box=q("savelist"),ks=Object.keys(m);box.innerHTML="";
+ if(!ks.length){box.innerHTML='<div class="it" style="color:#999">（尚無存檔）</div>';return}
+ ks.forEach(function(k){
+  var it=document.createElement("div");it.className="it";
+  it.innerHTML='<span>'+escH(k)+' <span style="color:#999">'+new Date(m[k].ts).toLocaleString()+'</span></span><span><button class="btn" style="padding:2px 8px">讀取</button> <button class="btn" style="padding:2px 8px">刪除</button></span>';
+  var bs=it.querySelectorAll("button");
+  bs[0].onclick=function(){openDrawing(m[k].data)};
+  bs[1].onclick=function(){uiConfirm("確定刪除本機存檔「"+k+"」？此操作無法復原。",function(){
+   var mm=lsMap();delete mm[k];
+   try{lsSet("gpdo_saves",JSON.stringify(mm));refreshSaves()}catch(e){uiAlert("刪除失敗："+e.message)}
+  },"刪除",true)};
+  box.appendChild(it)
+ })
+}
+q("b-save-local").addEventListener("click",function(){syncMetaFromUI();var nm=state.meta.name||"未命名";var mm=lsMap();mm[nm]={ts:Date.now(),data:serialize()};try{lsSet("gpdo_saves",JSON.stringify(mm));gpdoDirty=false;refreshSaves();uiAlert("已儲存："+nm)}catch(e){openModal("瀏覽器儲存失敗，請複製內容或另存 .json",serialize(),"")}});
 function deliverFile(name,content,mime){try{var blob=new Blob([content],{type:mime});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();var inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}if(inFrame)setTimeout(function(){openModal("若下載未開始，可複製以下內容自行存成「"+name+"」",content,"")},600);else if(window.__toast)window.__toast("已下載："+name)}catch(e){openModal("請複製以下內容自行存成「"+name+"」",content,"")}}
 q("b-save-json").addEventListener("click",function(){gpdoDirty=false;syncMetaFromUI();var d=(state.meta.date||new Date().toISOString().slice(0,10)).replace(/-/g,"");deliverFile((state.meta.name||"迴路")+"_"+(state.meta.ver||"01")+"_"+d+".json",serialize(),"application/json")});
 q("b-open-json").addEventListener("click",function(){q("fileopen").click()});
-q("fileopen").addEventListener("change",function(ev){var f=ev.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadState(JSON.parse(rd.result))}catch(e){uiAlert("檔案格式錯誤")}};rd.readAsText(f);ev.target.value=""});
+function parseDrawing(text){
+ var o=JSON.parse(text.replace(/^\uFEFF/,""));
+ if(!o||!Array.isArray(o.schemaVersion>=2?o.comps:o.components||o.comps))throw Error("找不到圖面元件清單");
+ if(o.schemaVersion>2)throw Error("圖檔版本較新，請使用新版工具");
+ if(o.meta!=null&&(typeof o.meta!=="object"||Array.isArray(o.meta)))throw Error("圖面資訊格式不正確");
+ ["wires","docks","groups","buses","notes","anns"].forEach(function(k){
+  if(o[k]!=null&&!Array.isArray(o[k]))throw Error(k+" 必須是清單")
+ });
+ o=migrate(o);
+ if(unsafeIds(o))throw Error("元件或管線代號含不允許的字元");
+ var p=o.meta.airBar;
+ if(p!=null&&!validBar(p))throw Error("工作壓力不在有效範圍內");
+ var opt=o.meta.sel180||{};
+ ["lb","lm","qn"].forEach(function(k){if(opt[k]!=null&&(!Number.isFinite(opt[k])||opt[k]<=0))throw Error("管長或流量設定錯誤："+k)});
+ var ids=new Set(),ports=new Set(),notes=new Set();
+ o.comps.forEach(function(c){
+  if(!c.id||typeof c.id!=="string"||ids.has(c.id))throw Error("元件代號缺漏或重複："+c.id);
+  if(!Object.prototype.hasOwnProperty.call(SYM,c.type))throw Error("不支援的元件："+c.type);
+  if(!Number.isFinite(c.x)||!Number.isFinite(c.y)||typeof c.props!=="object"||Array.isArray(c.props))throw Error("元件資料不完整："+c.id);
+  var problem=engineeringError(c);if(problem)throw Error(c.id+"："+problem);
+  ids.add(c.id);if(c.type==="note")notes.add(c.id);
+  portsOf(c).forEach(function(pt){ports.add(c.id+"."+pt.id)})
+ });
+ function checkPort(ref){
+  if(typeof ref!=="string"||!(ports.has(ref)||notes.has(ref.split(".")[0])&&/\.e:[lrtb]:\d+$/.test(ref)))throw Error("找不到接點："+ref)
+ }
+ o.wires.forEach(function(w){checkPort(w.from);checkPort(w.to);var problem=pipeError(w);if(problem)throw Error(w.id+"："+problem)});
+ o.docks.forEach(function(d){checkPort(d.a);checkPort(d.b)});
+ return o
+}
+function openDrawing(text,done){
+ var o;
+ try{o=parseDrawing(text)}catch(e){uiAlert("無法開啟圖面："+e.message);return}
+ function go(){
+  if(window.__sim&&__sim.S.on)__sim.stop();
+  var previous=state;
+  try{loadState(o)}catch(e){loadState(previous,true);uiAlert("無法載入圖面："+e.message);return}
+  flushAuto();gpdoDirty=false;if(done)done()
+ }
+ if(gpdoDirty)uiConfirm("目前有未存檔的變更。開啟新圖會取代目前圖面及暫存，仍要繼續嗎？",go,"開啟",true);
+ else go()
+}
+q("fileopen").addEventListener("change",function(ev){var f=ev.target.files[0];if(!f)return;f.text().then(function(text){openDrawing(text)},function(e){uiAlert("讀檔失敗："+e.message)});ev.target.value=""});
 q("b-paste").addEventListener("click",function(){openModal("貼上 .json 專案內容後按「匯入」","","import")});
 q("b-share").addEventListener("click",function(){syncMetaFromUI();var b64=btoa(unescape(encodeURIComponent(serialize())));var url=location.href.split("#")[0]+"#d="+b64;openModal("分享連結（開啟即載入此迴路）",url,"")});
 /* modal */
 function openModal(title,text,mode){q("mo-title").textContent=title;q("mo-text").value=text;q("mo-import").style.display=mode==="import"?"":"none";q("mo-note").textContent=mode==="import"?"支援 .json 專案內容。":"";q("modal").classList.add("on")}
 q("mo-close").addEventListener("click",function(){q("modal").classList.remove("on")});
 q("mo-copy").addEventListener("click",function(){q("mo-text").select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(q("mo-text").value).catch(function(){})});
-q("mo-import").addEventListener("click",function(){try{var o=JSON.parse(q("mo-text").value);loadState(o);q("modal").classList.remove("on")}catch(e){uiAlert("JSON 格式錯誤："+e.message)}});
+q("mo-import").addEventListener("click",function(){openDrawing(q("mo-text").value,function(){q("modal").classList.remove("on")})});
 /* ================= BOM ================= */
 function bomRows(withEx){var rows=[];state.comps.forEach(function(c){var ex=!!(c.props&&c.props.bomEx)&&!!(SYM[c.type]&&SYM[c.type].no);if(!c.no&&!(withEx&&ex))return;var d=SYM[c.type];rows.push({ex:ex,no:ex?"":String(c.no),id:c.id,nm:d.nm+(c.type==="island"?"（"+(c.props.stations||4)+" 站）":""),brand:c.props.brand||"",model:c.props.model||"",qty:1,tag:c.props.tag||"",station:c.props.station?("S"+c.props.station):"",acc:false});(c.props.accessories||[]).forEach(function(a,i){rows.push({ex:ex,no:ex?"":c.no+"."+(i+1),id:c.id,ai:i,nm:a.nm||"配件",brand:a.brand||"",model:a.model||"",qty:a.qty||1,tag:"",station:"",acc:true})})});return rows}
 window.__exposeState=function(){window.__sel=sel;window.__wiring=wiring;window.__uiMode=uiMode;window.__hoverPort=hoverPort;window.__selMulti=selMulti;window.__hoverIsl=hoverIsl;window.__alignGuide=alignGuide;};window.__exposeState();/* v1.38：第一次開啟改由畫布上的「從哪裡開始」卡片引導，不再自動跳出快速上手 */
@@ -609,22 +854,63 @@ function refreshAir(){var w=q("airwrap");var acts=state.comps.filter(function(c)
 var h='<table class="t"><tr><th>編號</th><th>元件</th><th>缸徑 mm</th><th>桿徑 mm</th><th>行程 mm</th><th>次/分</th><th>Nl/min</th></tr>';
 acts.forEach(function(c){var cc=c.props.calc||(c.props.calc={bore:20,rod:8,stroke:100,cpm:10,_d:1});h+='<tr data-air="'+c.id+'"><td>'+(c.no||'—')+'</td><td>'+ACT[c.type]+(c.props.model?"｜"+escH(c.props.model):"")+'</td>'+["bore","rod","stroke","cpm"].map(function(k){return '<td><input type="number" data-k="'+k+'" value="'+cc[k]+'" min="0" style="width:80px"></td>'}).join("")+'<td class="qv">—</td></tr>'});
 h+='</table>';w.innerHTML=h;
-w.querySelectorAll("input").forEach(function(inp){inp.addEventListener("input",function(){var tr=inp.closest("tr");var c=findComp(tr.getAttribute("data-air"));c.props.calc[inp.dataset.k]=parseFloat(inp.value)||0;delete c.props.calc._d;calcAir();render();autosave()})});
+w.querySelectorAll("input").forEach(function(inp){
+ var key=inp.dataset.k,id=inp.closest("tr").getAttribute("data-air");
+ inp.step="any";inp.required=true;
+ function update(commit){
+  var c=findComp(id);if(!c)return;
+  var k=c.props.calc,next=Object.assign({},k);next[key]=inp.valueAsNumber;
+  var msg=calcError(next);inp.setCustomValidity(msg);
+  if(msg){
+   if(commit){inp.value=k[key];inp.setCustomValidity("");uiAlert(msg+"，已保留有效值")}
+   else inp.reportValidity();
+   return
+  }
+  if(k[key]===next[key])return;
+  delete next._d;c.props.calc=next;calcAir();render();autosave()
+ }
+ inp.addEventListener("input",function(){update(false)});
+ inp.addEventListener("change",function(){update(true)});
+ inp.addEventListener("blur",function(){if(!inp.validity.valid)update(true)})
+});
 calcAir()}
-function calcAir(){var P=parseFloat(q("air-p").value)||5;var ratio=(P+1.013)/1.013;var tot=0;
-var trs=document.querySelectorAll("#airwrap tr[data-air]");for(var i=0;i<trs.length;i++){var tr=trs[i];var c=findComp(tr.getAttribute("data-air"));if(!c)continue;var cc=c.props.calc;var A=Math.PI*Math.pow(cc.bore/2,2),Ar=Math.PI*Math.pow((cc.rod||0)/2,2);
-var perCycle;if(window.__sim&&(window.__sim.ACTS[c.type]===1||window.__sim.ACTS[c.type]===3))perCycle=A*cc.stroke;else perCycle=(cc.thru?Math.max(A-Ar,0):A)*cc.stroke+Math.max(A-Ar,0)*cc.stroke;if(cc.twin)perCycle*=2;
-var qn=perCycle*ratio*(cc.cpm||0)/1e6;tot+=qn;tr.querySelector(".qv").textContent=qn.toFixed(1)}
+function poweredAreas(c){
+ var k=c.props.calc,kind=window.__sim.ACTS[c.type],n=k.twin?2:1;
+ var full=n*Math.PI/4*k.bore*k.bore,ring=c.type==="rodless"?full:Math.max(0,full-n*Math.PI/4*Math.pow(k.rod||0,2));
+ return {push:kind===3?0:(k.thru||c.type==="cyl_dblrod"?ring:full),pull:kind===1?0:ring}
+}
+function theoreticalForce(c,bar){
+ var a=poweredAreas(c),p=designPressure(c,bar);
+ return {push:a.push*p.push/10,pull:a.pull*p.pull/10}
+}
+function designPressure(c,bar){
+ var p={push:bar,pull:bar};
+ if(!state.comps.some(function(x){return x.props.pset180!=null&&isRegulator(x)})||findComp(c.id)!==c)return p;
+ var at=window.pressurePaths(bar);
+ var a=at(c.id+".A"),b=at(c.id+".B");
+ p.push=a||bar;p.pull=window.__sim.ACTS[c.type]===3?p.push:b||bar;
+ p.missing=!a||window.__sim.ACTS[c.type]===2&&!b;
+ return p
+}
+function loadForce(c,f){
+ var mt=(c.props.load||{}).mt||"h";
+ return mt==="vd"||mt==="h"&&window.__sim.ACTS[c.type]===3?f.pull:f.push
+}
+function calcAir(){var P=workingBar(),tot=0;
+var trs=document.querySelectorAll("#airwrap tr[data-air]");for(var i=0;i<trs.length;i++){var tr=trs[i];var c=findComp(tr.getAttribute("data-air"));if(!c)continue;var cc=c.props.calc,a=poweredAreas(c);
+var p=designPressure(c,P),perCycle=(a.push*(p.push+1.013)+a.pull*(p.pull+1.013))*cc.stroke/1.013;
+var qn=perCycle*(cc.cpm||0)/1e6;tot+=qn;tr.querySelector(".qv").textContent=qn.toFixed(1)}
 /* v1.8.0：管徑、FRL 用動作當下的瞬間流量選，不用每分鐘平均（平均值會把大缸、低頻的管選得太小） */
 var M=window.__sel180?window.__sel180.mainText(P,tot):null;
 q("airsum").innerHTML='<span class="metric"><div class="v">'+tot.toFixed(1)+'</div><div class="k">平均耗氣量 Nl/min（算空壓機用）</div></span>'+(M?'<span class="metric"><div class="v">'+M.peak.toFixed(0)+'</div><div class="k">瞬間最大流量 Nl/min（選管徑用）</div></span><span class="metric"><div class="v" style="font-size:15px">'+M.txt+'</div><div class="k">建議：'+M.how+'</div></span>':"")}
-q("air-p").addEventListener("input",calcAir);
+q("air-p").addEventListener("input",function(){if(this.valueAsNumber>0&&this.valueAsNumber<=10)setWorkingBar(this)});
+q("air-p").addEventListener("change",function(){setWorkingBar(this)});
 /* ================= tabs ================= */
 var tabBtns=document.querySelectorAll(".tab");for(var ti=0;ti<tabBtns.length;ti++){(function(b){b.addEventListener("click",function(){for(var j=0;j<tabBtns.length;j++)tabBtns[j].classList.remove("on");b.classList.add("on");["draw","bom","air","io"].forEach(function(t){var pg=q("pg-"+t);if(pg)pg.style.display=b.getAttribute("data-tab")===t?"":"none"});var tb=b.getAttribute("data-tab");if(tb==="bom")refreshBOM();if(tb==="air")refreshAir();if(tb==="io"&&window.__io160)window.__io160();if(tb==="draw"){applyView();render()}})})(tabBtns[ti])}
 /* ================= init ================= */
 buildPalette();refreshSaves();
 (function init(){var loaded=false;
- if(location.hash.indexOf("#d=")===0){try{loadState(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))));loaded=true}catch(e){}}
+ if(location.hash.indexOf("#d=")===0){try{window.__resume170=decodeURIComponent(escape(atob(location.hash.slice(3))));loaded=true;syncUIFromMeta();render()}catch(e){uiAlert("分享連結格式錯誤："+e.message)}}
  if(!loaded){var a=null;try{a=lsGet("gpdo_auto")}catch(e){}
    if(a){syncUIFromMeta();render();window.__resume170=a;loaded=true}}
  if(!loaded){syncUIFromMeta();render()}gpdoDirty=false})();

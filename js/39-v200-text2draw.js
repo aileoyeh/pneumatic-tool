@@ -132,7 +132,9 @@
      5. 畫到圖上，馬上檢查並試跑一輪
      ===================================================================== */
   function draw(spec) {
-    var S = window.__sim, c = compose(spec); if (S.S.on) S.stop(); showTab("draw"); loadState(c); fitView(); render(); try { autosave(); refreshBOM(); refreshAir(); } catch (e) {}
+    var S = window.__sim, c = compose(spec);
+    for(var item of c.comps){var problem=engineeringError(item);if(problem){uiAlert("文字畫圖未套用："+problem);return}}
+    if (S.S.on) S.stop(); showTab("draw"); loadState(c); fitView(); render(); try { autosave(); refreshBOM(); refreshAir(); } catch (e) {}
     var D = __drc134().filter(function (x) { return x.lv < 2; }), run = "", keep = S.S.manualClock, m = "";
     if (S.actList().length) {
       try {

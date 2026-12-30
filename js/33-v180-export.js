@@ -161,10 +161,11 @@
     var S = [], V = window.__v160, Z = window.__sel180, r1 = function (x) { return Math.round(x * 10) / 10; };
     S.push({ name: "元件明細", rows: [["編號", "元件", "品牌", "型號", "數量", "標籤", "站位"]].concat(bomRows().map(function (r) { return [r.no, r.nm, r.brand || "", r.model || "", r.qty, r.tag || "", r.station || ""]; })) });
     S.push({ name: "型號彙總", rows: [["編號", "元件", "品牌", "型號", "數量"]].concat(aggData().map(function (r) { return [r.nos.join(", "), r.nm, r.brand || "", r.model || "", r.qty]; })) });
-    if (Z) { var A = Z.rows(), P = Z.bar(), lb = window.__sim.labels(); if (A.length) S.push({ name: "選型", rows: [["代號", "元件", "缸徑 mm", "桿徑 mm", "行程 mm", "次/分", "工作壓力 bar", "推力 N", "拉力 N", "負載 kg", "行程時間 s", "瞬間流量 Nl/min", "閥需要 Qn Nl/min", "分支管徑", "建議缸徑", "緩衝"]].concat(A.map(function (x) { var k = Z.calc(x.c), f = Z.force(x.c, P), r = x.r; return [lb[x.c.id], (SYM[x.c.type] || {}).nm, k.bore, k.rod, k.stroke, k.cpm, P, r1(f.push), r1(f.pull), parseFloat((x.c.props.load || {}).kg) || "", r1(r.T * 10) / 10, Math.ceil(r.q), Math.ceil(r.qn), r.od ? "φ" + r.od : "φ12 以上", r.bore > 0 ? "φ" + r.bore : r.bore === -1 ? "超過 φ200" : "", r.cush || ""]; })) }); }
+    var pipes=window.pipeSheet();if(pipes.length>1)S.push({name:"配管明細",rows:pipes});
+    if (Z) { var A = Z.rows(), P = Z.bar(), lb = window.__sim.labels(); if (A.length) S.push({ name: "選型", rows: [["代號", "元件", "缸徑 mm", "桿徑 mm", "行程 mm", "次/分", "氣源 bar", "推力 N", "拉力 N", "負載 kg", "行程時間 s", "瞬間流量 Nl/min", "閥需要 Qn Nl/min", "分支管徑", "建議缸徑", "緩衝","A 上限 bar","B 上限 bar","負載率上限 %"]].concat(A.map(function (x) { var k = Z.calc(x.c), f = Z.force(x.c, P), r = x.r,p=designPressure(x.c,P); return [lb[x.c.id], (SYM[x.c.type] || {}).nm, k.bore, k.rod, k.stroke, k.cpm, P, r1(f.push), r1(f.pull), parseFloat((x.c.props.load || {}).kg) || "", r1(r.T * 10) / 10, Math.ceil(r.q), Math.ceil(r.qn), r.od ? "φ" + r.od : "φ12 以上", r.missing?"供氣路徑需核對":r.bore > 0 ? "φ" + r.bore : r.bore === -1 ? "超過 φ200" : "", r.cush || "",p.push,__sim.ACTS[x.c.type]===2?p.pull:"",loadLimit(x.c)]; })) }); }
     if (V) {
       var io = V.ioRows(); if (io.length) S.push({ name: "IO 點位", rows: [["類別", "位址", "編號", "標籤", "點位", "動作", "型號", "備註"]].concat(io.map(function (r) { return [r.kind === "Y" ? "輸出" : r.kind === "X" ? "輸入" : "類比輸出", r.addr, r.no || "", r.tag, r.what, r.auto, r.model, r.memo]; })) });
-      var sf = V.safeRows(); if (sf.length) S.push({ name: "斷電斷氣狀態", rows: [["編號", "代號", "元件", "控制閥", "斷電時", "斷氣時", "注意"]].concat(sf.map(function (r) { return [r.no || "", r.lab, r.nm, r.valve, r.off, r.air, String(r.risk).replace(/^~/, "")]; })) });
+      var sf=window.safeSheet();if(sf.length>1)S.push({name:"斷電斷氣狀態",rows:sf});
     }
     return S;
   }

@@ -91,16 +91,17 @@
   };
   /* 負載率、垂直軸防墜：填過負載的氣缸才檢查 */
   function loads(nm, add) {
-    var bar = parseFloat(($("air-p") || {}).value) || 5, risky = null;
+    var bar = workingBar(), risky = null;
     state.comps.forEach(function (c) {
       var ld = c.props.load, kg = ld && parseFloat(ld.kg), cc = c.props.calc; if (!kg || !cc || !/^(cyl_|rodless$)/.test(c.type)) return;
       var v = /^v/.test(ld.mt || "h"), F = window.__sel180 ? window.__sel180.force(c, bar) : null; if (!F) return;
-      var f = ld.mt === "vd" ? F.pull : F.push, r = f > 0 ? kg * 9.81 * (v ? 1 : 0.3) / f * 100 : 999, lim = window.__loadLim(ld.mt);
-      if (r > 100) add(0, [c.id], nm(c) + "：負載 " + kg + " kg 超過出力，推不動（負載率 " + r.toFixed(0) + "%）");
+      var f = loadForce(c,F), r = f > 0 ? kg * 9.81 * (v ? 1 : 0.3) / f * 100 : null, lim = loadLimit(c);
+      if (!f) add(0,[c.id],nm(c)+"：此方向無氣壓出力，請核對安裝方向與彈簧規格");
+      else if (r > 100) add(0, [c.id], nm(c) + "：負載 " + kg + " kg 超過出力（負載率 " + r.toFixed(0) + "%）");
       else if (r > lim) add(1, [c.id], nm(c) + "：負載率 " + r.toFixed(0) + "%，超過建議的 " + lim + "%，請加大缸徑");
       if (v) {
         if (!risky) { risky = {}; try { window.__v160.safeRows().forEach(function (q) { if (/下滑/.test(q.risk)) risky[q.id] = 1; }); } catch (e) {} }
-        if (risky[c.id] && !(c.props && c.props.lock)) add(1, [c.id], nm(c) + "：垂直軸斷電或斷氣時會下滑，請加先導式單向閥、中封閥或機械鎖");
+        if (risky[c.id] && !(c.props && c.props.lock)) add(1, [c.id], nm(c) + "：垂直負載可能下滑，需另行驗證失效及復歸狀態");
       }
     });
   }
@@ -165,7 +166,10 @@
     var on = !!(window.__sim && window.__sim.S.on);
     if (on === !!_start) return; _start = on ? 1 : 0;
     document.body.classList.toggle("simm180", on);
-    if (narrow()) { narrowClose(); setTimeout(function () { window.dispatchEvent(new Event("resize")); fitView(); }, 30); }
+    if (narrow()) narrowClose();
+    if (narrow()||matchMedia("(min-width:761px) and (max-width:1100px)").matches) {
+      setTimeout(function () { window.dispatchEvent(new Event("resize")); fitView(); }, 30);
+    }
   }, 120);
   var css = document.createElement("style");
   css.textContent = "@media (max-width:760px){#pg-draw .toolbar{display:flex}#b-sim{order:-2}#b-drc{order:-1}" +

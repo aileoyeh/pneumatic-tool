@@ -48,8 +48,35 @@ if(window.__t)window.__t.tpl={list:TPLS,insert:insertTpl};
 function v127Box(c){var sz=sizeOf(c),w=sz.w,h=sz.h;var r=((c.rot||0)%180+180)%180;if(r===90){return{x:c.x+w/2-h/2,y:c.y+h/2-w/2,w:h,h:w}}return{x:c.x,y:c.y,w:w,h:h}}
 function v127Docked(a,b){return(state.docks||[]).some(function(d){var x=String(d.a).split(".")[0],y=String(d.b).split(".")[0];return(x===a.id&&y===b.id)||(x===b.id&&y===a.id)})}
 function v127Skip(a,b){if(a.id===b.id)return true;if(a.type==="note"||b.type==="note")return true;if(a.props.station&&VALVE_TYPES.indexOf(a.type)>=0&&(b.type==="island"||b.props.station))return true;if(b.props.station&&VALVE_TYPES.indexOf(b.type)>=0&&(a.type==="island"||a.props.station))return true;if(v127Docked(a,b))return true;return false}
-function v127Hit(c,bx,M){M=M==null?6:M;var A=bx||v127Box(c);for(var i=0;i<state.comps.length;i++){var o=state.comps[i];if(v127Skip(c,o))continue;var B=v127Box(o);if(A.x<B.x+B.w+M-1&&A.x+A.w>B.x-M+1&&A.y<B.y+B.h+M-1&&A.y+A.h>B.y-M+1)return o}return null}
-function deOverlap(c){if(!c||c.type==="note")return false;if(!v127Hit(c))return false;var A=v127Box(c),ox=c.x,oy=c.y,dx0=A.x-c.x,dy0=A.y-c.y;for(var r=10;r<=800;r+=10){var best=null,bd=1e9;for(var k=-r;k<=r;k+=10){[[k,-r],[k,r],[-r,k],[r,k]].forEach(function(d){var nb={x:ox+d[0]+dx0,y:oy+d[1]+dy0,w:A.w,h:A.h};var dd=d[0]*d[0]+d[1]*d[1];if(dd<bd&&!v127Hit(c,nb)){bd=dd;best=d}})}if(best){c.x=snap(ox+best[0]);c.y=snap(oy+best[1]);if(v127Hit(c)){c.x=ox+best[0];c.y=oy+best[1]}return true}}return false}
+function v127Hit(c,bx,M,notes){
+ M=M==null?6:M;var A=bx||v127Box(c);
+ for(var o of state.comps){
+  if(v127Skip(c,o)&&!(notes&&o.type==="note"&&o!==c))continue;
+  var B=v127Box(o);
+  if(A.x<B.x+B.w+M-1&&A.x+A.w>B.x-M+1&&A.y<B.y+B.h+M-1&&A.y+A.h>B.y-M+1)return o
+ }
+ return null
+}
+function deOverlap(c,notes){
+ function hit(rect){return v127Hit(c,rect,null,notes)}
+ if(!c||c.type==="note"||!hit())return false;
+ var A=v127Box(c),ox=c.x,oy=c.y;
+ for(var r=10;r<=800;r+=10){
+  var best=null,bd=1e9;
+  for(var k=-r;k<=r;k+=10){
+   [[k,-r],[k,r],[-r,k],[r,k]].forEach(function(d){
+    var dd=d[0]*d[0]+d[1]*d[1];
+    if(dd<bd&&!hit({x:A.x+d[0],y:A.y+d[1],w:A.w,h:A.h})){bd=dd;best=d}
+   })
+  }
+  if(best){
+   c.x=snap(ox+best[0]);c.y=snap(oy+best[1]);
+   if(hit()){c.x=ox+best[0];c.y=oy+best[1]}
+   return true
+  }
+ }
+ return false
+}
 function v127Overlaps(){var ids={};state.comps.forEach(function(c){if(c.type!=="note"&&v127Hit(c,null,0))ids[c.id]=1});return ids}
 window.deOverlap=deOverlap;
 (function(){

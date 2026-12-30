@@ -15,7 +15,11 @@
       ["全選", "Ctrl+A", function () { window.__v160.selectAll(); }], null,
       ["旋轉 90°", "R", click("b-rot"), function () { return selIds().length > 0; }], ["鏡射", "M", click("b-mir"), function () { return selIds().length > 0; }],
       ["建立群組", "Ctrl+G", function () { window.__grp150.create(selIds().slice()); }, function () { return selIds().length > 1; }], null,
-      ["重新走線（全部管線）", "", function () { window.__reroute160(state.wires.map(function (w) { return w.id; })); }, function () { return state.wires.length > 0; }],
+      ["重新走線（保留手動折點）", "", function () {
+        var lines=state.wires.filter(function(w){return !w.hose&&!(w.route&&w.route.length)});
+        if(!lines.length){uiAlert("沒有自動管線。要重拉手動管線，請先點選該管線。");return}
+        window.__reroute160(lines.map(function(w){return w.id}));
+      }, function () { return state.wires.length > 0; }],
       ["排開重疊的元件", "", click("b-ovl")]
     ],
     view: [

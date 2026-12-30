@@ -11,7 +11,6 @@
   /* 質量流量 kg/s（p1 ≥ p2，絕對壓力 Pa，C：dm³/(s·bar)） */
   function mdot(p1, p2, C, b) { return C <= 0 || p1 <= p2 ? 0 : C * 1e-8 * p1 * RHO * phi(p2 / p1, b); }
   var CC = { frl: 5, frl_e: 4, fr2: 5, energy: 5, regulator: 4, regline: 3, itv: 2, filter: 6, aff: 8, afm: 6, lubricator: 6, dryer: 8, tank: 10, booster: 4, qcoup: 2, flowsw: 4, vac_filter: 2, fitting: 3, fit_s: 3, fit_l: 2, tee: 3, ytee: 3, cross: 3 };
-  var REG = { frl: 1, frl_e: 1, fr2: 1, regulator: 1, regline: 1, itv: 1, energy: 1 };
   var THR = { flowin: 1, flowout: 1, flowmid: 1 };
   function supply() { return window.__sel180.bar(); }
   function o180() { var o = window.__sel180.opt(); if (!(o.qn > 0)) o.qn = 250; return o; }
@@ -29,15 +28,14 @@
     (net.isl || []).forEach(function (L) { for (var i = 1; i < L.length; i++) u(L[0], L[i]); });
     function nd(ref) { var r = f(ref), i = idx[r]; if (i === undefined) { i = idx[r] = V.length; V.push(2e-6); P0.push(PH.pr[ref] || PH.pr[r] || ATM); keys.push([]); } if (keys[i].indexOf(ref) < 0) keys[i].push(ref); return i; }
     function e(a, b, C, bb, m, set) { E.push({ a: a, b: b, C: C, k: bb, m: m || 0, s: set }); }   /* m：0 雙向、1 只能 a→b、2 調壓（a→b，出口不超過 s） */
-    var AT = -1, L = o180().lb / 2;
+    var AT = -1;
     state.wires.forEach(function (w) {
-      if (w.hose) return; var m = /(\d+)/.exec(w.dia || ""), t = window.__sel180.tube(m ? +m[1] : 6, L), a = nd(w.from), b = nd(w.to), v = Math.PI / 4 * t.id * t.id * 1e-6 * L / 2;
+      if (w.hose) return; var spec=pipeSpec(w),t=spec.t,a=nd(w.from),b=nd(w.to),v=spec.ml*1e-6/2;
       V[a] += v; V[b] += v; e(a, b, t.C, t.b);
     });
-    var hasReg = false;
     state.comps.forEach(function (c) {
       var t = S.bt(c.type), I = function (p) { return nd(c.id + "." + p); }, conn = S.valveConn(c.type, "*");
-      if (REG[t]) { hasReg = true; e(I("1"), I("2"), CC[t], .3, 2, pset(c) * BAR + ATM); }
+      if (isRegulator(c)) { e(I("1"), I("2"), CC[t], .3, 2, pset(c) * BAR + ATM); }
       else if (THR[t]) { var o = openOf(c) / 100 * .8, a = I("1"), b = I("2"); if (t === "flowmid") e(a, b, o, .25); else { e(a, b, t === "flowout" ? o : .8, .25, 1); e(b, a, t === "flowout" ? .8 : o, .25, 1); } }
       else if (t === "tee" || t === "ytee" || t === "cross") { var ps = portsOf(c); for (var i = 1; i < ps.length; i++) e(I(ps[0].id), I(ps[i].id), CC[t], .4); }
       else if (CC[t]) { if (t === "tank") V[I("2")] += 1e-3; e(I("1"), I("2"), CC[t], .4); }
@@ -53,7 +51,7 @@
       else if (S.ACTS[t] && S.ACTS[t] !== 9) cyl.push(mk(c, I, e, V, P0, keys));
     });
     (net.vents || []).forEach(function (r) { var c = findComp(String(r).split(".")[0]); if (c && (c.type === "blowoff" || c.type === "vac_gen" && /\.V$/.test(r))) return; e(nd(r), AT, 2, .5); });
-    var ps = supply() + (hasReg ? 1 : 0);
+    var ps = supply();
     if (S.S.cut) state.comps.forEach(function (c) { if (/^(air_source|compressor)$/.test(c.type)) e(nd(c.id + ".OUT"), AT, 1, .5); });
     else (net.src || []).forEach(function (r) { fix[nd(r)] = ps * BAR + ATM; });
     return { V: V, p: P0, keys: keys, E: E, fix: fix, cyl: cyl };
@@ -62,7 +60,7 @@
     var Z = window.__sel180, k = Z.calc(c), A = Z.area(c), kind = window.__sim.ACTS[c.type], L = Math.max(1, k.stroke || 100) / 1000, q = PH.st[c.id], pos = window.__sim.S.pos[c.id] || 0;
     if (!q) q = PH.st[c.id] = { x: pos * L, v: 0, pA: ATM, pB: ATM };
     if (Math.abs(q.x / L - pos) > 1e-4) { q.x = pos * L; q.v = 0; }
-    var g = { c: c, q: q, L: L, kind: kind, AA: A.push * 1e-6, AB: (kind === 2 ? A.pull : 0) * 1e-6 }, ld = c.props.load || {}, kg = /^(cyl_|rodless)/.test(c.type) ? parseFloat(ld.kg) || 0 : 0, mt = ld.mt || "h";
+    var g = { c: c, q: q, L: L, kind: kind, AA: (kind===3?A.pull:A.push) * 1e-6, AB: (kind === 2 ? A.pull : 0) * 1e-6 }, ld = c.props.load || {}, kg = /^(cyl_|rodless)/.test(c.type) ? parseFloat(ld.kg) || 0 : 0, mt = ld.mt || "h";
     g.m = kg + .2 * Math.pow((k.bore || 20) / 20, 2) * (.5 + L * 5); g.F = mt === "vu" ? kg * 9.81 : mt === "vd" ? -kg * 9.81 : 0;
     g.fr = .05 * supply() * BAR * g.AA + (mt === "h" ? .3 * kg * 9.81 : 0); g.cv = 2.5 * (k.bore || 20); g.spr = .12 * supply() * BAR * g.AA;
     var dead = 1.5e-6 + g.AA * .004, Cp = portC(k.bore || 20);
@@ -94,7 +92,16 @@
       for (var it = 0; it < SW; it++) for (var z = 0; z < n; z++) {
         i = it & 1 ? n - 1 - z : z; if (M.fix[i]) continue;
         var num = cap[i] * old[i] - add[i], den = cap[i], a = adj[i];
-        for (k = 0; k < a.length; k++) { var ed = E[a[k]], g0 = G[a[k]]; if (!g0) continue; var j = ed.a === i ? ed.b : ed.a, pj = j < 0 ? ATM : p[j]; if (ed.m === 2) { if (ed.b === i) pj = Math.min(pj, ed.s); else { num -= g0 * (Math.min(old[i], ed.s) - p[ed.b]); continue; } } num += g0 * pj; den += g0; }
+        for (k = 0; k < a.length; k++) {
+          var ed = E[a[k]], g0 = G[a[k]]; if (!g0) continue;
+          var j = ed.a === i ? ed.b : ed.a, pj = j < 0 ? ATM : p[j];
+          if (ed.m === 2) {
+            // 未達設定壓力時，入口與出口必須使用同一步的壓差。
+            if (ed.b === i) pj = Math.min(pj, ed.s);
+            else if (p[i] > ed.s) { num -= g0 * Math.max(0,ed.s - pj); continue; }
+          }
+          num += g0 * pj; den += g0;
+        }
         p[i] = Math.max(1000, num / den);
       }
       for (var fk in M.fix) { var fa = adj[fk]; for (k = 0; k < fa.length; k++) { var fe = E[fa[k]], ot = fe.a === +fk ? fe.b : fe.a, p1 = p[fk]; if (fe.m === 2) p1 = Math.min(p1, fe.s); PH.nl += G[fa[k]] * Math.max(0, p1 - (ot < 0 ? ATM : p[ot])) * h / RHO * 1000; } }
@@ -130,7 +137,7 @@
   function panel() {
     var b = $("phys180-b"); b.hidden = !PH.on; if (!PH.on) return; var o = o180(), S = window.__sim, A = S.actList().filter(function (c) { return S.ACTS[c.type] !== 9; }), T = state.comps.filter(function (c) { return THR[c.type]; }), lb = S.labels();
     if (!A.some(function (c) { return c.id === PH.sel; })) PH.sel = A[0] ? A[0].id : null;
-    b.innerHTML = '<div class="ph-r"><label>供氣 bar <input type="number" data-p="bar" min="1" max="10" step="0.5" value="' + supply() + '"></label><label>閥流量 Qn <input type="number" data-p="qn" min="10" step="50" value="' + o.qn + '"></label><label>管長 m <input type="number" data-p="lb" min="0.1" step="0.5" value="' + o.lb + '"></label></div>' +
+    b.innerHTML = '<div class="ph-r"><label>供氣 bar <input type="number" data-p="bar" min="0.1" max="10" step="0.1" value="' + supply() + '"></label><label>閥流量 Qn <input type="number" data-p="qn" min="10" step="50" value="' + o.qn + '"></label><label>管長 m <input type="number" data-p="lb" min="0.1" step="0.5" value="' + o.lb + '"></label></div>' +
       (T.length ? "<h4>調速閥開度</h4>" + T.map(function (c) { return '<div class="ph-t"><b>' + esc(lab(c)) + '</b><input type="range" min="1" max="100" data-o="' + c.id + '" value="' + openOf(c) + '"><span>' + openOf(c) + "%</span></div>"; }).join("") : "") +
       '<h4>氣缸實際狀態</h4><table class="ph-a"><tr><td>代號</td><td>A bar</td><td>B bar</td><td>速度 mm/s</td><td>伸出 s</td><td>縮回 s</td><td>撞擊 J</td></tr>' + A.map(function (c) { return '<tr data-c="' + c.id + '" title="點一下看這支的曲線"><td><b>' + esc(lb[c.id]) + "</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>"; }).join("") + '</table><canvas id="ph-cv" width="760" height="260"></canvas><div class="ph-n" id="ph-n"></div>';
     upd();
@@ -144,7 +151,7 @@
       [f2((q.pA - ATM) / BAR, 1), B ? f2((q.pB - ATM) / BAR, 1) : "—", Math.abs(q.v * 1000).toFixed(0), f2(r.out, 2), f2(r.back, 2), f2(r.E, 2)].forEach(function (t, i) { if (k[i + 1].textContent !== t) k[i + 1].textContent = t; });
       k[6].className = r.E > lim ? "bad" : ""; k[6].title = r.E > lim ? "超過這個缸徑一般可承受的 " + lim + " J，請關小調速閥、加油壓緩衝器或減輕負載" : "";
     });
-    chart(); $("ph-n").textContent = "累計耗氣 " + PH.nl.toFixed(2) + " Nl。每段管以 " + (o180().lb / 2) + " m 計，沒標管徑的當 φ6。撞擊欄變紅表示超過氣缸緩衝能力。";
+    chart(); $("ph-n").textContent = "累計耗氣 " + PH.nl.toFixed(2) + " Nl。右鍵管線設定實長與內徑；未設定以 " + (o180().lb / 2) + " m、預設外徑 φ6 估算。撞擊紅字為估算超限。";
   }
   /* 曲線名稱不重疊：由近到遠試固定幾個位置，一定會結束 */
   function freeY(y, used) { for (var k = 0; k < 12; k++) { var c = [y + k * 6, y - k * 6]; for (var i = 0; i < 2; i++) if (c[i] >= 10 && c[i] <= 126 && !used.some(function (u) { return Math.abs(u - c[i]) < 11; })) return c[i]; } return y; }
@@ -160,7 +167,9 @@
     var t = e.target, v = parseFloat(t.value), p = t.getAttribute("data-p");
     if (t.type === "radio" || t.type === "range") t.blur();   /* 放掉焦點，Esc、數字鍵才繼續有效 */
     if (t.name === "phm180") { PH.on = t.value === "1"; PH.reset(); panel(); return; }
-    if (p && v > 0) { if (p === "bar") { $("air-p").value = v; calcAir(); } else o180()[p] = v; autosave(); }
+    if (p === "bar") setWorkingBar(t);
+    else if (p && v > 0) { o180()[p] = v; autosave(); }
+    else if(p){t.value=o180()[p];uiAlert("管長與流量必須大於 0")}
   });
   box.addEventListener("input", function (e) { var id = e.target.getAttribute("data-o"), c = id && findComp(id); if (!c) return; c.props.open180 = +e.target.value; e.target.nextElementSibling.textContent = e.target.value + "%"; clearTimeout(PH.as); PH.as = setTimeout(autosave, 400); });
   box.addEventListener("click", function (e) { var tr = e.target.closest("tr[data-c]"); if (tr) { PH.sel = tr.getAttribute("data-c"); upd(); } });

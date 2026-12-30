@@ -102,12 +102,63 @@
     }
     return o;
   }
+  function avoid(w,base,a,b,d1,d2) {
+    var first=base[0],last=base[base.length-1],boxes=state.comps.map(v127Box),labels=textObstacles(w);
+    var previous=[];
+    for(var line of state.wires){
+      if(line===w)break;
+      if(!line._pts)continue;
+      for(var i=1;i<line._pts.length;i++)previous.push([line._pts[i-1],line._pts[i]])
+    }
+    var best=base,bestCost=Infinity,blocked=new Set();
+    function tryPath(pts,initial){
+      var cost=pts.length*10,conflict=false;
+      for(var i=1;i<pts.length;i++){
+        var p=pts[i-1],q=pts[i],dx=q[0]-p[0],dy=q[1]-p[1];
+        if(i===1&&dx*d1[0]+dy*d1[1]<0||i===pts.length-1&&dx*d2[0]+dy*d2[1]>0){cost+=50000;conflict=true}
+        var l=Math.min(p[0],q[0]),r=Math.max(p[0],q[0]),t=Math.min(p[1],q[1]),u=Math.max(p[1],q[1]);
+        cost+=r-l+u-t;
+        function intersects(rect,m){return r>rect.x+m&&l<rect.x+rect.w-m&&u>rect.y+m&&t<rect.y+rect.h-m}
+        for(var rect of boxes)if(intersects(rect,3)){cost+=20000;conflict=true;if(initial)blocked.add(rect)}
+        for(var lab of labels)if(intersects(lab,1)){cost+=130;conflict=true;if(initial)blocked.add(lab)}
+        for(var pair of previous){
+          var x=pair[0],y=pair[1],xl=Math.min(x[0],y[0]),xr=Math.max(x[0],y[0]),yt=Math.min(x[1],y[1]),yb=Math.max(x[1],y[1]);
+          if(r<xl-3||l>xr+3||u<yt-3||t>yb+3)continue;
+          if(dx===0&&xl===xr||dy===0&&yt===yb){
+            var overlap=dx===0?Math.min(u,yb)-Math.max(t,yt):Math.min(r,xr)-Math.max(l,xl);
+            if(overlap>5){cost+=250+overlap;conflict=true}
+          }else if(dx===0?t<yt&&u>yt&&l>xl&&l<xr:l<xl&&r>xl&&t>yt&&t<yb){cost+=180;conflict=true}
+        }
+        if(!initial&&cost>=bestCost)return
+      }
+      if(cost<bestCost){best=pts;bestCost=cost}
+      return conflict
+    }
+    if(!tryPath(base,true))return base;
+    var xs=new Set([a[0]-20,a[0]+20,b[0]-20,b[0]+20]),ys=new Set([a[1]-20,a[1]+20,b[1]-20,b[1]+20]);
+    for(var box of blocked){
+      xs.add(snapv(box.x-15));xs.add(snapv(box.x+box.w+15));
+      ys.add(snapv(box.y-15));ys.add(snapv(box.y+box.h+15))
+    }
+    xs.forEach(function(x){tryPath(simplify([first,a,[x,a[1]],[x,b[1]],b,last]))});
+    ys.forEach(function(y){tryPath(simplify([first,a,[a[0],y],[b[0],y],b,last]))});
+    // 兩端背向、且中間有障礙時，單一走線通道可能無法繞過。
+    if(bestCost>=20000){
+      for(var rect of blocked){
+        for(var x of [snapv(rect.x-15),snapv(rect.x+rect.w+15)]){
+          for(var y of [snapv(rect.y-15),snapv(rect.y+rect.h+15)]){
+            tryPath(simplify([first,a,[x,a[1]],[x,y],[b[0],y],b,last]));
+            tryPath(simplify([first,a,[a[0],y],[x,y],[x,b[1]],b,last]))
+          }
+        }
+      }
+    }
+    return best
+  }
   function smart(w) {
     var p1 = portPos(w.from), p2 = portPos(w.to); if (!p1 || !p2) return null;
     var d1 = pdir(w.from), d2 = pdir(w.to); if (!d1 || !d2) return null;
     var v1 = d1[0] === 0, v2 = d2[0] === 0, S = 16;
-    if (Math.abs(p1.x - p2.x) < 1 && v1 && v2) return [[p1.x, p1.y], [p2.x, p2.y]];
-    if (Math.abs(p1.y - p2.y) < 1 && !v1 && !v2) return [[p1.x, p1.y], [p2.x, p2.y]];
     var a = [p1.x + d1[0] * S, p1.y + d1[1] * S], b = [p2.x + d2[0] * S, p2.y + d2[1] * S], mid;
     if (v1 && v2) {
       var ym = d1[1] === d2[1] ? (d1[1] > 0 ? Math.max(a[1], b[1]) : Math.min(a[1], b[1])) : snapv((a[1] + b[1]) / 2);
@@ -117,17 +168,19 @@
       xm = free(w, "x", xm, a[1], b[1]); mid = [[xm, a[1]], [xm, b[1]]];
     } else if (v1) mid = [[a[0], b[1]]];
     else mid = [[b[0], a[1]]];
-    return simplify([[p1.x, p1.y], a].concat(mid, [b, [p2.x, p2.y]]));
+    var base=simplify([[p1.x, p1.y], a].concat(mid, [b, [p2.x, p2.y]]));
+    return w.hose?base:avoid(w,base,a,b,d1,d2);
   }
   var _wp = window.wirePts;
   window.wirePts = function (w) {
-    if (w && w.rt2 && !(w.route && w.route.length)) { try { var r = smart(w); if (r) return r; } catch (e) {} }
+    if (w && w.rt2 && !(w.route && w.route.length)) { var r = smart(w); if (r) return r; }
     return _wp.apply(this, arguments);
   };
   function reroute(ids) {
     var n = 0;
+    if(ids.length)pushHist();
     ids.forEach(function (id) { var w = wById(id); if (!w) return; delete w.route; w.rt2 = 1; n++; });
-    if (n) { try { pushHist(); } catch (e) {} render(); autosave(); say("已重新走線 " + n + " 條管線"); }
+    if (n) { render(); autosave(); say("已重新走線 " + n + " 條管線"); }
   }
   window.__reroute160 = reroute;
 
@@ -315,7 +368,7 @@
     var v = s.value; if (v === "__") return;
     var W = state.wires.filter(function (w) { return selMulti.wires.indexOf(w.id) >= 0; });
     try { pushHist(); } catch (er) {}
-    if (s.getAttribute("data-a") === "dia") W.forEach(function (w) { w.dia = v; });
+    if (s.getAttribute("data-a") === "dia"&&!setDiameter(W,v)){mKey="";render();return}
     if (s.getAttribute("data-a") === "hose") W.forEach(function (w) { if (v) { w.hose = true; if (!w.color) w.color = "#C77800"; } else delete w.hose; });
     mKey = ""; render(); autosave(); say("已套用到 " + W.length + " 條管線");
   });
@@ -594,28 +647,32 @@
     var box = $("force160"); if (!box) return;
     var acts = state.comps.filter(function (c) { return CYL.test(c.type) && c.type !== "rotary" && c.type !== "bellows"; }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); });
     if (!acts.length) { box.innerHTML = '<div class="note">圖面沒有氣缸或夾爪。</div>'; return; }
-    var P = parseFloat(($("air-p") || {}).value) || 5, MPa = P / 10;
+    var P = workingBar();
     var MT = [["h", "水平"], ["vu", "垂直（往上推）"], ["vd", "垂直（往上拉）"]];
     var h = '<table class="t f160"><tr><th>編號</th><th>元件</th><th>缸徑 mm</th><th>桿徑 mm</th><th>推力 N</th><th>拉力 N</th><th>負載 kg</th><th>安裝方向</th><th>負載率</th><th>判定</th></tr>';
     acts.forEach(function (c) {
       var cc = c.props.calc || (c.props.calc = { bore: 20, rod: 8, stroke: 100, cpm: 10, _d: 1 });
       var D = cc.bore || 0, d = cc.rod || 0;
-      var nT = cc.twin ? 2 : 1, Fp = nT * MPa * Math.PI / 4 * (cc.thru ? Math.max(0, D * D - d * d) : D * D), Fr = nT * MPa * Math.PI / 4 * Math.max(0, D * D - d * d);
-      if (window.__sim.ACTS[c.type] === 1 || window.__sim.ACTS[c.type] === 3) Fr = 0;
+      var f = theoreticalForce(c,P), Fp = f.push, Fr = f.pull;
       var ld = c.props.load || {}, kg = parseFloat(ld.kg) || 0, mt = ld.mt || "h";
-      var F = mt === "vd" ? Fr : Fp, need = mt === "h" ? kg * 9.81 * 0.3 : kg * 9.81;
-      var lim = window.__loadLim(mt), pct = F > 0 && kg > 0 ? need / F * 100 : null;
-      var ok = pct == null ? "" : (pct <= lim ? '<span class="ok160">OK</span>' : '<span class="ng160">過高，建議加大缸徑</span>');
+      var F = loadForce(c,f), need = mt === "h" ? kg * 9.81 * 0.3 : kg * 9.81;
+      var lim = loadLimit(c), pct = F > 0 && kg > 0 ? need / F * 100 : null, p=designPressure(c,P);
+      var ok = kg>0&&!F ? '<span class="ng160">此方向無氣壓出力，請核對規格</span>' : pct == null ? "未填負載" : (pct <= lim ? '<span class="ok160">負載率符合估算</span>' : '<span class="ng160">負載率過高</span>');
+      ok+="<br><small>上限 "+lim+"% · "+(lim===40?"高速 · ":"")+"供壓上限 A "+p.push+(window.__sim.ACTS[c.type]===2?" / B "+p.pull:"")+" bar</small>";
+      if(p.missing)ok='<span class="ng160">供氣路徑不完整，未接端按氣源估算，需核對</span>';
       h += '<tr data-f="' + c.id + '"><td>' + (c.no || "—") + "</td><td>" + esc((c.props.tag ? c.props.tag + " " : "") + (SYM[c.type] || {}).nm) + (c.props.model ? "<br><small>" + esc(c.props.model) + "</small>" : "") + "</td><td>" + D + (cc.twin ? "×2" : "") + (cc.thru ? "（雙出桿）" : "") + "</td><td>" + d + "</td><td>" + Fp.toFixed(0) + "</td><td>" + (Fr ? Fr.toFixed(0) : "—") + '</td><td><input type="number" min="0" step="0.1" data-k="kg" value="' + (kg || "") + '" placeholder="0" style="width:70px"></td><td><select data-k="mt">' + MT.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === mt ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") + "</select></td><td>" + (pct == null ? "—" : pct.toFixed(0) + "%") + "</td><td>" + ok + "</td></tr>";
     });
-    h += "</table><div class=\"note\" style=\"margin-top:6px\">理論出力＝壓力×活塞面積（拉力扣掉活塞桿；雙軸缸兩支活塞×2；雙出桿推拉都扣活塞桿）。水平以摩擦係數 0.3 估算；有導軌、加減速或衝擊時請再放大餘裕。缸徑、桿徑在上面的表格修改。</div>";
+    h += "</table><div class=\"note\" style=\"margin-top:6px\">理論氣壓出力＝壓力×有效面積。雙出桿兩側都扣桿面積，無桿缸兩側都不扣。單動缸只列供氣方向，未扣彈簧力或摩擦力，實際出力請核對型錄。水平負載以摩擦係數 0.3 估算。</div>";
     if (window.__patch180) window.__patch180(box, h); else box.innerHTML = h;
   }
   $("pg-air").addEventListener("change", function (e) {
     var t = e.target, tr = t.closest && t.closest("tr[data-f]"); if (!tr) return;
     var c = findComp(tr.getAttribute("data-f")); if (!c) return;
     c.props.load = c.props.load || {};
-    if (t.getAttribute("data-k") === "kg") c.props.load.kg = parseFloat(t.value) || 0; else c.props.load.mt = t.value;
+    if (t.getAttribute("data-k") === "kg") {
+      if(t.validity.badInput||t.valueAsNumber<0){t.value=c.props.load.kg||"";uiAlert("負載不得為負數");return}
+      c.props.load.kg=t.valueAsNumber||0;
+    } else c.props.load.mt = t.value;
     autosave(); forceTable();
   });
   $("pg-air").addEventListener("input", function (e) { if (e.target.id === "air-p" || (e.target.closest && e.target.closest("#airwrap"))) setTimeout(forceTable, 0); });
@@ -724,55 +781,61 @@
   /* =====================================================================
      12. 斷電・斷氣狀態
      ===================================================================== */
-  function holdType(vs) { return vs.some(function (v) { return v.type === "v52d" || v.type === "v52pd"; }); }
-  function stateOf(c, cut) {
-    var S = window.__sim, keep = { coil: S.S.coil, vs: S.S.vs, man: S.S.man, pilot: S.S.pilot, force: S.S.force, cut: S.S.cut };
+  function holdType(vs) { return vs.some(function (v) { return __sim.ELEC[v.type]==="d" || v.type === "v52pd"; }); }
+  function stateOf(c, cut, powerOff) {
+    var S = window.__sim, keep = { coil: S.S.coil, vs: S.S.vs, man: S.S.man, pilot: S.S.pilot, force: S.S.force, cut: S.S.cut, virt:S.S.virt };
     var tmp = [];
     try {
-      S.S.coil = {}; S.S.vs = {}; S.S.man = {}; S.S.pilot = {}; S.S.force = null; S.S.cut = !!cut;
+      S.S.coil = cut&&!powerOff?Object.assign({},keep.coil):{}; S.S.vs = Object.assign({},keep.vs); S.S.man = keep.man; S.S.pilot = {}; S.S.force = null; S.S.cut = !!cut;
       /* 斷氣：氣源那一端視為排空（主管路的殘壓會洩掉） */
       if (cut) state.comps.forEach(function (q) { if (!/^(air_source|compressor)$/.test(q.type)) return; var v = { id: "__v160_" + q.id, type: "silencer", x: -99999, y: -99999, rot: 0, mir: 0, props: {} }; state.comps.push(v); state.docks = state.docks || []; var d = { a: q.id + ".OUT", b: v.id + ".1" }; state.docks.push(d); tmp.push([v, d]); });
       var net = S.compute();
       if (/^pad/.test(c.type)) return { pad: S.pst(net, c.id + ".V") };
       var A = S.pst(net, c.id + ".A"), B = hasP(c, "B") ? S.pst(net, c.id + ".B") : null;
-      return { r: S.actTarget(c, net), A: A, B: B };
+      return { r: S.actTarget(c, net), A: A, B: B, virtual: S.S.virt };
     } finally {
       tmp.forEach(function (t) { var i = state.comps.indexOf(t[0]); if (i >= 0) state.comps.splice(i, 1); i = state.docks.indexOf(t[1]); if (i >= 0) state.docks.splice(i, 1); });
-      S.S.coil = keep.coil; S.S.vs = keep.vs; S.S.man = keep.man; S.S.pilot = keep.pilot; S.S.force = keep.force; S.S.cut = keep.cut;
+      Object.assign(S.S,keep);
     }
   }
   function hasP(c, id) { return portsOf(c).some(function (p) { return p.id === id; }); }
+  function lossSummary(c,b){
+    if(/^pad/.test(c.type))return b.pad==="Q"?"真空源仍連通，吸力未驗證":"真空可能衰減，保持時間未知";
+    if(b.B===null&&b.A==="-")return "氣室封閉，可能有殘壓，彈簧復位未確認";
+    if(b.B===null&&b.r&&b.r.t!=null)return "彈簧可能使致動器"+verb(c,b.r.t);
+    if(b.A==="-"&&b.B==="-")return "兩側封閉，殘壓與洩漏可能造成位移";
+    if(b.A==="-"||b.B==="-")return "單側封閉，殘壓及負載可能造成移動";
+    return "可能失去出力，可被外力推動"
+  }
   function safeRows() {
     if (!window.__sim) return [];
     var rows = [];
-    state.comps.filter(function (c) { return (CYL.test(c.type) || /^pad/.test(c.type)) && !(c.props && c.props.bomEx); }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); }).forEach(function (c) {
+    state.comps.filter(function (c) { return CYL.test(c.type) || /^pad/.test(c.type); }).sort(function (a, b) { return (a.no || 0) - (b.no || 0); }).forEach(function (c) {
       var vs = ctrlValves(c), off = "", air = "", risk = "", lab = aLab(c);
       if (/^pad/.test(c.type)) {
         var s1 = stateOf(c, false), s2 = stateOf(c, true);
-        off = s1.pad === "Q" ? "持續吸住" : "放開（真空消失）";
-        air = s2.pad === "Q" ? "維持真空（止回閥保持）" : "真空消失，工件會掉落";
-        if (s2.pad !== "Q") risk = "工件掉落";
-        if (s1.pad !== "Q") risk = risk || "斷電放開";
+        off = s1.pad === "Q" ? "真空源仍連通，吸力未驗證" : "可能失去真空";
+        air = lossSummary(c,s2);
+        risk = "工件可能掉落";
       } else {
-        if (!vs.length) { off = "（沒有接到方向閥）"; air = "—"; }
+        if (!vs.length) { off = "未辨識方向閥"; air = "未判定";risk="需檢查供氣及負載"; }
         else {
           var a = stateOf(c, false);
-          if (holdType(vs)) off = "維持斷電前的位置（雙線圈閥保持）";
-          else if (a.r && a.r.t === 1) off = verb(c, 1) + "（停在" + verb(c, 1) + "端）";
-          else if (a.r && a.r.t === 0) off = verb(c, 0) + "（回到" + verb(c, 0) + "端）";
-          else if (a.A === "P" && a.B === "P") off = "兩側加壓，停在當下位置";
-          else if (a.A !== "P" && a.B !== "P" && (a.A === "V" || a.B === "V")) off = "兩側排氣，無出力、可被外力推動";
-          else off = "封閉保持，停在當下位置";
-          var b = stateOf(c, true);
-          if (b.r && b.r.t != null && (c.type === "cyl_single" || c.type === "cyl_spe" || c.type === "cyl_stop" || c.type === "bellows")) air = "彈簧作用：" + verb(c, b.r.t);
-          else if (b.A === "-" && (b.B === "-" || b.B === null)) air = "管內封閉，暫時保持位置（會慢慢洩漏）";
-          else if ((b.A === "-") !== (b.B === "-") && b.B !== null) air = "單側被止回閥封住，撐住負載方向（短時間保持）";
-          else air = "失去出力，可被外力推動";
+          if (a.virtual) off = "僅有虛擬氣源，無法驗證斷電狀態";
+          else if (holdType(vs)) off = "閥位可能保持，致動器仍可能繼續動作";
+          else if (a.A === "P" && a.B === "P") off = "兩側加壓，面積差、壓差或負載可能造成移動";
+          else if (a.r && a.r.t != null) off = "可能"+verb(c,a.r.t)+"，不保證到位";
+          else if (a.A === "V" && a.B === "V") off = "兩側排氣，可能受外力移動";
+          else if (a.A === "-" && a.B === "-") off = "兩側封閉，洩漏仍可能造成位移";
+          else off = "單側封閉或通路未明，可能移動";
+          air = lossSummary(c,stateOf(c,true));
           var mt = (c.props.load || {}).mt;
-          if (/失去出力|無出力/.test(air + off)) risk = /^gripper/.test(c.type) ? "夾爪鬆開，工件可能掉落" : (mt === "vu" || mt === "vd" ? "垂直負載會下滑" : (mt === "h" ? "" : "~若裝在垂直方向會下滑"));
+          risk = /^gripper/.test(c.type) ? "夾持力未驗證，工件可能掉落" : (mt === "vu" || mt === "vd" ? "垂直負載可能下滑" : "~復電或復氣時可能意外動作");
         }
       }
-      rows.push({ id: c.id, no: c.no, lab: lab, nm: (SYM[c.type] || {}).nm, valve: vs.map(vLab).join("、") || "—", off: off, air: air, risk: risk });
+      var both=lossSummary(c,stateOf(c,true,true));
+      if(holdType(vs))both+="（依記憶閥最後閥位）";
+      rows.push({ id: c.id, no: c.no, lab: lab, nm: (SYM[c.type] || {}).nm, valve: vs.map(vLab).join("、") || "—", off: off, air: air, both:both,risk: risk });
     });
     return rows;
   }
@@ -780,12 +843,13 @@
     var box = $("safe160"); if (!box) return;
     var R = safeRows();
     if (!R.length) { box.innerHTML = '<div class="note">圖面沒有氣缸、夾爪或吸盤。</div>'; return; }
-    box.innerHTML = '<table class="t sf160"><tr><th>編號</th><th>代號</th><th>元件</th><th>控制閥</th><th>斷電時</th><th>斷氣時</th><th>注意</th></tr>' + R.map(function (r) {
-      return '<tr><td class="go160" data-go="' + r.id + '" title="點一下跳到圖上">' + (r.no || "") + "</td><td><b>" + esc(r.lab) + "</b></td><td>" + esc(r.nm) + "</td><td>" + esc(r.valve) + "</td><td>" + esc(r.off) + "</td><td>" + esc(r.air) + "</td><td>" + (r.risk ? (r.risk.charAt(0) === "~" ? '<span class="wn160">' + esc(r.risk.slice(1)) + "</span>" : '<span class="ng160">' + esc(r.risk) + "</span>") : "") + "</td></tr>";
-    }).join("") + "</table><div class=\"note\" style=\"margin-top:6px\">依圖面配管與閥的種類推算，實際狀態還會受負載、洩漏、殘壓影響。垂直軸、夾持重物的地方建議用中位封閉閥、先導式止回閥或機械鎖。</div>";
+    box.innerHTML = '<table class="t sf160"><tr><th>編號</th><th>代號</th><th>元件</th><th>控制閥</th><th>斷電時</th><th>斷氣時</th><th>同時斷電斷氣</th><th>注意</th></tr>' + R.map(function (r) {
+      return '<tr><td class="go160" data-go="' + r.id + '" title="點一下跳到圖上">' + (r.no || "") + "</td><td><b>" + esc(r.lab) + "</b></td><td>" + esc(r.nm) + "</td><td>" + esc(r.valve) + "</td><td>" + esc(r.off) + "</td><td>" + esc(r.air) + "</td><td>"+esc(r.both)+"</td><td>" + (r.risk ? (r.risk.charAt(0) === "~" ? '<span class="wn160">' + esc(r.risk.slice(1)) + "</span>" : '<span class="ng160">' + esc(r.risk) + "</span>") : "") + "</td></tr>";
+    }).join("") + "</table><div class=\"note\" style=\"margin-top:6px\">斷電假設仍供氣；斷氣假設主管排空並維持目前電控指令。雙失效及復歸時可能有殘壓、下滑或意外再動作。此表僅作風險提示，不代表安全認證或保持能力。</div>";
   }
   $("safe160").addEventListener("click", function (e) { var td = e.target.closest("td.go160"); if (td) goComp(td.getAttribute("data-go")); });
-  $("b-safe-copy").addEventListener("click", function () { copyTSV([["編號", "代號", "元件", "控制閥", "斷電時", "斷氣時", "注意"]].concat(safeRows().map(function (r) { return [r.no || "", r.lab, r.nm, r.valve, r.off, r.air, String(r.risk).replace(/^~/, "")]; })), "已複製斷電・斷氣狀態表"); });
+  window.safeSheet=function(){return [["編號","代號","元件","控制閥","斷電時","斷氣時","同時斷電斷氣","注意"]].concat(safeRows().map(function(r){return [r.no||"",r.lab,r.nm,r.valve,r.off,r.air,r.both,String(r.risk).replace(/^~/,"")]}))};
+  $("b-safe-copy").addEventListener("click",function(){copyTSV(window.safeSheet(),"已複製斷電・斷氣狀態表")});
   window.__io160 = function () { try { ioTable(); } catch (e) { console.warn(e); } try { safeTable(); } catch (e) { console.warn(e); } };
   window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, inline: function (t) { return !!INL[window.__sim.bt(t)]; }, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
 

@@ -104,14 +104,10 @@
   if (typeof document !== "undefined") document.addEventListener("input", function (e) { if (e.target && e.target.id === "pp-model") setTimeout(function () { try { render(); } catch (er) {} }, 0); });
 
   /* ---- 模擬時在氣缸旁邊顯示推力／拉力 ---- */
-  function bar() { var v = parseFloat((document.getElementById("air-p") || {}).value); return v > 0 ? v : 5; }
+  function bar() { return workingBar(); }
   function forces(c) {
     var cc = c.props.calc; if (!cc || !cc.bore) return null;
-    var MPa = bar() / 10, D = cc.bore, d = cc.rod || 0, n = cc.twin ? 2 : 1;
-    var Ar = Math.max(0, D * D - d * d) * Math.PI / 4, A = D * D * Math.PI / 4;
-    var push = n * MPa * (cc.thru ? Ar : A), pull = n * MPa * Ar;
-    if (c.type === "cyl_single" || c.type === "cyl_spe") pull = 0;
-    return { push: push, pull: pull };
+    return theoreticalForce(c,bar());
   }
   function tags() {
     var lay = document.getElementById("drawing"); if (!lay) return;
