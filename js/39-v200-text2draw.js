@@ -225,7 +225,8 @@
     uiAlert("已畫好 " + spec.units.length + " 個迴路、" + r.comps + " 個元件。" + (r.drc.length ? "迴路檢查有 " + r.drc.length + " 項要看。" : "迴路檢查通過。") + r.msg, bad ? "err" : "");
     if (r.drc.length) { if (!$("drc134")) $("b-drc").click(); } else if (play && window.__sim.actList().length) { window.__sim.start(); setTimeout(function () { window.__sim.run("once"); }, 500); }
   }
-  (function () { var v6 = window.MODLIB.mods.filter(function (m) { return m.id === "V06"; })[0]; if (v6) v6.c.forEach(function (c) { if (c[0] === "A") c[7] = Object.assign({ lock: 1 }, c[7]); }); })();   /* 附鎖氣缸：迴路檢查不報會下滑 */
+  function lockV6() { var v6 = window.MODLIB.mods.filter(function (m) { return m.id === "V06"; })[0]; if (v6) v6.c.forEach(function (c) { if (c[0] === "A") c[7] = Object.assign({ lock: 1 }, c[7]); }); }
+  lockV6();   /* 附鎖氣缸：迴路檢查不報會下滑 */
   /* 沒有內建 AI 的地方：複製指令去問任何 AI，再把答案貼回來 */
   function other() {
     $("t2d-o").innerHTML = '<div class="ot"><p>1. 按「複製指令」，貼到 Claude、ChatGPT 或 Gemini。指令裡已經包含你寫的說明和全部迴路清單。</p><button type="button" class="btn" data-a="pc">複製指令</button><p>2. 把 AI 的回答整段貼在這裡。</p><textarea id="t2d-j" rows="4" placeholder="{ &quot;units&quot;: … }"></textarea><button type="button" class="btn pri" data-a="pr">讀取回答</button></div>';
@@ -248,7 +249,7 @@
     window.claude.use("downloads").then(function (d2) { dl = d2; }).catch(function () {});
     window.print = function () { uiAlert("這個頁面不能直接列印，請先匯出 PNG 或 SVG，或用網站版列印"); };
   }
-  window.__t2d = { say: say, acts: acts, mv: mv, open: open, parse: parseLocal, compose: compose, normalize: normalize, fromAI: fromAI, prompt: prompt, readJSON: readJSON, draw: draw, defSeq: defSeq, mods: mods, setAI: function (s) { ai = s; } };
+  window.__t2d = { reset: function () { cache = {}; lockV6(); }, say: say, acts: acts, mv: mv, open: open, parse: parseLocal, compose: compose, normalize: normalize, fromAI: fromAI, prompt: prompt, readJSON: readJSON, draw: draw, defSeq: defSeq, mods: mods, setAI: function (s) { ai = s; } };
   var css = document.createElement("style");
   css.textContent = "#b-t2d{color:#1D66AD;font-weight:600;white-space:nowrap}.t2d .dlgbox{width:min(820px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:0}.t2d .th{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}.t2d .tb{padding:12px 14px;overflow:auto}.t2d .x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#5B636E;padding:4px 8px}" +
     ".t2d textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:8px;border:1px solid #B4B9C1;border-radius:2px;resize:vertical}.t2d .ex{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 8px;font-size:12px;color:#5B636E;align-items:center}.t2d .ex button{border:0;background:none;color:#1D66AD;cursor:pointer;padding:3px 0;font:inherit;text-decoration:underline}.t2d .pv{display:block;font-size:13px;margin-bottom:8px}.t2d .pv input{width:auto;margin:0 6px 0 0;vertical-align:-1px}" +
