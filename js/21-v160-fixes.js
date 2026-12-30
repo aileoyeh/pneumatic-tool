@@ -103,7 +103,7 @@
     return o;
   }
   function avoid(w,base,a,b,d1,d2) {
-    var first=base[0],last=base[base.length-1],boxes=state.comps.map(v127Box),labels=textObstacles(w);
+    var first=base[0],last=base[base.length-1],gh=ghostComp(),boxes=state.comps.filter(function(c){return c.id!==gh}).map(v127Box),labels=textObstacles(w);
     var previous=[];
     for(var line of state.wires){
       if(line===w)break;
@@ -215,62 +215,102 @@
         if (!w.route || !w.route.length) { w.rt2 = 1; chg = true; }
       });
     }
-    /* 元件拖到管線上（或從元件庫拖進來放在管線上）＝自動插入 */
-    var cand = null;
-    if (sel && sel.t === "comp") { var c = findComp(sel.id); if (c && (!g.c[c.id] || g.c[c.id] !== c.x + "," + c.y + "," + (c.rot || 0))) cand = c; }
-    if (!cand) state.comps.forEach(function (c) { if (!g.c[c.id]) cand = c; });
-    if (cand && tryInsert(cand)) chg = true;
     if (chg) { render(); autosave(); }
     /* 平板：點選元件後打開右側屬性抽屜 */
     if (g.cv && moved < 5 && innerWidth <= 1100 && innerWidth > 760 && sel && sel.t === "comp") document.body.classList.add("ropen");
   }
-  var INL = { check: 1, flowin: 1, flowout: 1, flowmid: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, fr2: 1, aff: 1, afm: 1, qcoup: 1, fitting: 1, fit_s: 1, ballv: 1, vac_filter: 1, flowsw: 1, residual: 1, dryer: 1 };
+  /* 可以插進管線的元件：用 1、2 口接在線上，其他口（三通的 3、快排的 3、先導的 X）留著 */
+  var INL = { check: 1, pcheck: 1, qexh: 1, qexh_s: 1, qexh_t: 1, flowin: 1, flowout: 1, flowmid: 1, flow_pc: 1, filter: 1, regulator: 1, regline: 1, lubricator: 1, frl: 1, frl_e: 1, fr2: 1, energy: 1, itv: 1, booster: 1, aff: 1, afm: 1, qcoup: 1, fitting: 1, fit_s: 1, tee: 1, ballv: 1, vac_filter: 1, flowsw: 1, residual: 1, dryer: 1 };
+  var SYMM = { fitting: 1, fit_s: 1, tee: 1, qcoup: 1, ballv: 1, flowmid: 1, orifice: 1, rjoint: 1 };   /* 不分方向，提示不用寫口號 */
+  function inline(t) { return !!(INL[t] || INL[window.__sim.bt(t)]); }
+  function thru(c) { return portsOf(c).filter(function (p) { return p.id === "1" || p.id === "2"; }); }
+  /* 還沒接任何管線、也沒對接 */
+  function loose(c) {
+    if (!inline(c.type) || thru(c).length !== 2) return false;
+    var pre = c.id + ".", at = function (r) { return String(r).indexOf(pre) === 0; };
+    return !state.wires.some(function (w) { return at(w.from) || at(w.to); }) && !(state.docks || []).some(function (d) { return at(d.a) || at(d.b); });
+  }
   function findInsert(c) {
-    if (!INL[window.__sim.bt(c.type)]) return false;
-    var ps = portsOf(c); if (ps.length !== 2) return false;
-    var refs = ps.map(function (p) { return c.id + "." + p.id; });
-    if (state.wires.some(function (w) { return refs.indexOf(w.from) >= 0 || refs.indexOf(w.to) >= 0; })) return false;
-    if ((state.docks || []).some(function (d) { return refs.indexOf(d.a) >= 0 || refs.indexOf(d.b) >= 0; })) return false;
+    if (!loose(c)) return null;
+    var ps = thru(c), refs = ps.map(function (p) { return c.id + "." + p.id; });
     var A = portWorld(c, ps[0]), B = portWorld(c, ps[1]), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
-    var best = null;
+    var sz = sizeOf(c), tol = Math.max(pxW(20, 18, 40), Math.min(24, Math.min(sz.w, sz.h) / 2)), L = Math.hypot(A.x - B.x, A.y - B.y), best = null, bx = v127Box(c), cx = bx.x + bx.w / 2, cy = bx.y + bx.h / 2;
     state.wires.forEach(function (w) {
       var P = w._pts || wirePts(w); if (!P) return;
       for (var i = 0; i < P.length - 1; i++) {
-        var d = __segd(mx, my, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]);
-        if (d < 14 && (!best || d < best.d)) best = { w: w, i: i, d: d, P: P };
+        var a = P[i], b = P[i + 1], len = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (len < 1 || Math.abs(a[0] - b[0]) >= .5 && Math.abs(a[1] - b[1]) >= .5) continue;
+        var d = Math.min(__segd(mx, my, a[0], a[1], b[0], b[1]), __segd(cx, cy, a[0], a[1], b[0], b[1])); if (d >= tol) continue;
+        var s = d + (len < L ? 8 : 0);   /* 差不多近時，選放得下的那一段 */
+        if (!best || s < best.s) best = { w: w, i: i, s: s, P: P, len: len };
       }
     });
-    return best && { best: best, ps: ps, refs: refs, A: A, B: B };
+    if (best) return { best: best, ps: ps, refs: refs, A: A, B: B, L: L };
+    /* 放在已接管的接點旁：貼上那個接點，原本的管線改接到另一端 */
+    var tn = pxW(12, 8, 30), e = null;
+    state.wires.forEach(function (w) {
+      ["from", "to"].forEach(function (k) {
+        var q = portPos(w[k]); if (!q || state.wires.some(function (o) { return o !== w && (o.from === w[k] || o.to === w[k]); })) return;
+        [A, B].forEach(function (z, i) { var d = Math.hypot(z.x - q.x, z.y - q.y); if (d <= tn && (!e || d < e.d)) e = { w: w, k: k, d: d, i: i, q: q }; });
+      });
+    });
+    return e && { end: e, best: { w: e.w }, ps: ps, refs: refs };
   }
   /* 放開後會插入哪一條管線（拖曳時的預覽用） */
-  function canInsert(c) {
-    var f = findInsert(c); if (!f) return null;
-    var a = f.best.P[f.best.i], b = f.best.P[f.best.i + 1];
-    return Math.abs(a[1] - b[1]) < .5 || Math.abs(a[0] - b[0]) < .5 ? f.best.w.id : null;
+  function canInsert(c) { var f = findInsert(c); return f ? f.best.w.id : null; }
+  /* 這一端通到氣缸（act）或氣源（src）：不穿過方向閥 */
+  function sideOf(ref, W) {
+    var M = {}, add = function (a, b) { (M[a] = M[a] || []).push(b); (M[b] = M[b] || []).push(a); }, r = { act: false, src: false };
+    state.wires.forEach(function (w) { if (w !== W) add(w.from, w.to); }); (state.docks || []).forEach(function (d) { add(d.a, d.b); });
+    reach(ref, M, true).forEach(function (x) {
+      var k = cmp(x); if (!k) return;
+      if (window.__sim.ACTS[k.type]) r.act = true;
+      if (/^(air_source|compressor)$/.test(window.__sim.bt(k.type)) || isValveC(k) && /\.[24]$/.test(x)) r.src = true;
+    });
+    return r;
+  }
+  function putEnd(c, f) {
+    var e = f.end, W = e.w, ref = W[e.k], s = sideOf(ref, W), o = sideOf(W[e.k === "from" ? "to" : "from"], W), flow = /^(flowin|flowout)$/.test(window.__sim.bt(c.type)), want = -1;
+    if (s.act !== o.act) want = s.act === flow ? 0 : 1; else if (s.src !== o.src) want = s.src === flow ? 1 : 0;
+    if (want >= 0 && want !== e.i) { c.rot = ((c.rot || 0) + 180) % 360; e.i = want; }
+    var z = portWorld(c, f.ps[e.i]); c.x += e.q.x - z.x; c.y += e.q.y - z.y;
+    state.docks = state.docks || []; state.docks.push({ a: f.refs[e.i], b: ref });
+    W[e.k] = f.refs[1 - e.i]; W.route = null; W.rt2 = 1;
+    try { renumber(); refreshBOM(); } catch (er) {}
+    say("「" + SYM[c.type].nm + "」已貼上接點，管線改接到另一端" + (want >= 0 && !SYMM[c.type] ? "，1 口接" + (flow ? "氣缸" : "供氣") + "側" : ""));
+    return true;
   }
   function tryInsert(c) {
     var f = findInsert(c); if (!f) return false;
-    var best = f.best, ps = f.ps, refs = f.refs, A = f.A, B = f.B;
-    var a = best.P[best.i], b = best.P[best.i + 1], segH = Math.abs(a[1] - b[1]) < .5, segV = Math.abs(a[0] - b[0]) < .5;
-    if (!segH && !segV) return false;
-    var compH = Math.abs(A.y - B.y) < .5;
+    if (f.end) return putEnd(c, f);
+    var ps = f.ps, refs = f.refs, A = f.A, B = f.B, W = f.best.w, i = f.best.i, P = f.best.P, a = P[i], b = P[i + 1];
+    var segH = Math.abs(a[1] - b[1]) < .5, compH = Math.abs(A.y - B.y) < .5;
     if (segH !== compH) { c.rot = ((c.rot || 0) + 90) % 360; A = portWorld(c, ps[0]); B = portWorld(c, ps[1]); }
-    /* 對齊到管線上 */
+    /* 決定 1 口朝哪一端：調速閥 1 口接氣缸；其他（單向閥、快排、過濾調壓…）1 口在供氣側 */
+    var s0 = sideOf(W.from, W), s1 = sideOf(W.to, W), flow = /^(flowin|flowout)$/.test(window.__sim.bt(c.type)), one = 0;
+    if (s0.act !== s1.act) one = s0.act === flow ? 1 : 2;
+    else if (s0.src !== s1.src) one = s0.src === flow ? 2 : 1;
+    var fwd = segH ? b[0] - a[0] : b[1] - a[1], now = (segH ? B.x - A.x : B.y - A.y) * fwd > 0 ? 1 : 2;   /* 1：1 口靠近管線起點 */
+    if (one && one !== now) { c.rot = ((c.rot || 0) + 180) % 360; A = portWorld(c, ps[0]); B = portWorld(c, ps[1]); now = one; }
+    /* 對齊到管線上，並盡量留在這一段裡 */
+    var ax = segH ? "x" : "y", k = segH ? 0 : 1, lo = Math.min(a[k], b[k]), hi = Math.max(a[k], b[k]), mid = (A[ax] + B[ax]) / 2, h = f.L / 2, fit = f.best.len >= f.L + 20;
+    var t = fit ? Math.max(lo + h + 10, Math.min(hi - h - 10, mid)) : (lo + hi) / 2;
+    c[ax] = Math.round(c[ax] + t - mid);
     if (segH) c.y += a[1] - (A.y + B.y) / 2; else c.x += a[0] - (A.x + B.x) / 2;
-    c.x = Math.round(c.x); c.y = Math.round(c.y);
-    A = portWorld(c, ps[0]); B = portWorld(c, ps[1]);
-    /* 靠近管線起點那一側的接點接起點 */
-    var dA = Math.hypot(A.x - a[0], A.y - a[1]), dB = Math.hypot(B.x - a[0], B.y - a[1]);
-    var near = dA <= dB ? refs[0] : refs[1], far = dA <= dB ? refs[1] : refs[0];
-    var W = best.w, keep = { dia: W.dia || "", color: W.color, hose: W.hose };
+    if (Math.abs(c.x - Math.round(c.x)) < .01) c.x = Math.round(c.x); if (Math.abs(c.y - Math.round(c.y)) < .01) c.y = Math.round(c.y);
+    var near = refs[now - 1], far = refs[2 - now];
+    /* 手動拉過的轉折點留著 */
+    var R = W.route && W.route.length && fit && P.length === W.route.length + 2 ? W.route : null;
     state.wires.splice(state.wires.indexOf(W), 1);
-    [[W.from, near], [far, W.to]].forEach(function (pr) {
-      var n = { id: uid(), from: pr[0], to: pr[1], dia: keep.dia, rt2: 1 };
-      if (keep.color) n.color = keep.color; if (keep.hose) n.hose = keep.hose;
+    [[W.from, near, R && R.slice(0, i)], [far, W.to, R && R.slice(i)]].forEach(function (pr) {
+      var n = { id: uid(), from: pr[0], to: pr[1], dia: W.dia || "" };
+      ["color", "hose", "pilot", "innerMm"].forEach(function (q) { if (W[q] != null && W[q] !== "") n[q] = W[q]; });
+      if (W.lengthM) n.lengthM = Math.round(W.lengthM * 500) / 1000;   /* 填過的管長平分成兩段 */
+      if (pr[2] && pr[2].length) n.route = pr[2].map(function (q) { return { x: q.x, y: q.y }; }); else n.rt2 = 1;
       state.wires.push(n);
     });
     try { renumber(); refreshBOM(); } catch (e) {}
-    say("已把「" + (SYM[c.type].nm) + "」插入到管線中");
+    say("「" + SYM[c.type].nm + "」已接進管線" + (one && !SYMM[c.type] ? "，1 口接" + (flow ? "氣缸" : "供氣") + "側" : ""));
     return true;
   }
 
@@ -848,7 +888,8 @@
   window.safeSheet=function(){return [["編號","代號","元件","控制閥","斷電時","斷氣時","同時斷電斷氣","注意"]].concat(safeRows().map(function(r){return [r.no||"",r.lab,r.nm,r.valve,r.off,r.air,r.both,String(r.risk).replace(/^~/,"")]}))};
   $("b-safe-copy").addEventListener("click",function(){copyTSV(window.safeSheet(),"已複製斷電・斷氣狀態表")});
   window.__io160 = function () { try { ioTable(); } catch (e) { console.warn(e); } try { safeTable(); } catch (e) { console.warn(e); } };
-  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, inline: function (t) { return !!INL[window.__sim.bt(t)]; }, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
+  window.__v160 = { ctrlValves: ctrlValves, reach: reach, adj: adj, isValveC: isValveC, aLab: aLab, smart: smart, pdir: pdir, ioRows: ioRows, safeRows: safeRows, diagnose: diagnose, canInsert: canInsert, loose: loose, onWire: function (c) { var f = findInsert(c); return !!f && !f.end && f.best.s <= 10; },   /* 明顯壓在管線上：接管線優先於對接 */
+    inline: inline, tryInsert: tryInsert, selectAll: selectAll, goComp: goComp };
 
   /* =====================================================================
      13. 樣式
