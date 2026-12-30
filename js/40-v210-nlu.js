@@ -241,6 +241,7 @@
     var o = window.__t2d.normalize({ name: title, supply: sup, units: out, seq: "" });
     o.note = note; o.why = o.units.map(function (r, i) { var u = ref[i], w = []; Object.keys(u.a).forEach(function (k) { var t = String(u.a[k]).replace(/^[要會的]/, ""); if (t && w.join("|").indexOf(t) < 0) w.push(t); }); return w.slice(0, 3); });
     if (o.units.some(function (u) { return u.kg && !u.bore; })) note.push("有寫負載、沒寫缸徑的氣缸，會依 5 bar 自動選缸徑");
+    if(U.some(function(u){return u.a.offhold||u.a.airhold||u.a.keep||u.a.person||u.a.estop}))note.push("保位／防墜要求尚未驗證。記憶閥只可能保持閥位，不保證停止或夾持；須依負載、洩漏及安全機構另行驗證");
     var ns = U.filter(function (u) { return /^(z|lift|grip|pad)$/.test(u.f) && !["offhold", "offrel", "airhold", "keep", "estop", "person", "longhold"].some(function (k) { return u.a[k]; }); }).map(function (u) { return "「" + u.name + "」"; }).filter(function (n, i, A) { return A.indexOf(n) === i; });
     if (ns.length) note.push(ns.join("") + "沒有讀到停電或斷氣時的要求。如果不能掉、不能鬆，請寫出來，或直接改選迴路");
     if (U.some(function (u) { return u.f === "z" && !u.kg; })) note.push("垂直軸沒有寫負載，缸徑先用 20，請補上重量"); if (unk.length) note.push("這幾句沒有看懂，請確認是否需要：" + unk.slice(0, 4).map(function (t) { return "「" + t.slice(0, 20) + "」"; }).join(""));

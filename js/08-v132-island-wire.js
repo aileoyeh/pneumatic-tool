@@ -2,7 +2,7 @@
 /* ===== v1.32: valve -> island wiring lands on the correct line, straight drop ===== */
 (function(){
 var LN={"1":1,"3":0,"5":2},LY=[6,33,60];
-function isV(c){try{if(!c||c.type==="island")return false;var ids=portsOf(c).map(function(p){return p.id});return ids.indexOf("1")>=0&&(ids.indexOf("3")>=0||ids.indexOf("5")>=0)&&(ids.indexOf("2")>=0||ids.indexOf("4")>=0)}catch(e){return false}}
+var isV=directionValve;
 function vport(ref){if(!ref)return null;var a=String(ref).split(".");var c=findComp(a[0]);if(!isV(c)||!(a[1] in LN))return null;var p=portPos(ref);return p?{line:ISLLN(c,a[1]),x:p.x,y:p.y}:null}
 function W(c){return 24+(c.props.stations||4)*ISP(c)}
 /* aligned local x: drop straight under the valve port when close */

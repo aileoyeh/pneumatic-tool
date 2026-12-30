@@ -9,7 +9,7 @@
     return state.wires.some(function (w) { return ok(w.from, w.to); }) || (state.docks || []).some(function (d) { return ok(d.a, d.b); });
   }
   function pal(t) { return function () { return document.querySelector('#palette .pi[data-type="' + t + '"]'); }; }
-  function port(t, p) { return function () { var c = of(t)[0], w = c && window.__t.portPos(c.id + "." + p); if (!w) return null; var r = $("cv").getBoundingClientRect(); return { x: r.left + (w.x - view.x) * view.z, y: r.top + (w.y - view.y) * view.z }; }; }
+  function port(t, p) { return function () { var c = of(t)[0], w = c && window.__t.portPos(c.id + "." + p); if (!w) return null; return new DOMPoint(w.x,w.y).matrixTransform($("cv").getScreenCTM()); }; }
   var S = [
     { t: "放「氣源」", d: "點左邊亮框的「氣源」，再到畫布左下方點一下。", at: pal("air_source"), ok: function () { return of("air_source").length; } },
     { t: "放「5/2 單線圈」電磁閥", d: "這是控制氣往哪邊走的閥。點一下它，再點畫布中間。", at: pal("v52s"), ok: function () { return of("v52s").length; } },
@@ -31,13 +31,24 @@
   function place(e, r, pad) { e.hidden = false; e.style.left = r.left - pad + "px"; e.style.top = r.top - pad + "px"; e.style.width = r.width + 2 * pad + "px"; e.style.height = r.height + 2 * pad + "px"; }
   function ring() {
     rings.forEach(function (e) { e.hidden = true; }); var s = S[G.i]; if (!s) return;
-    if (s.pts) { s.pts.forEach(function (f, k) { var p = f(); if (p) place(rings[k], { left: p.x - 9, top: p.y - 9, width: 18, height: 18 }, 0); }); return; }
+    if (s.pts) {
+      var points=s.pts.map(function(f){return f()}).filter(Boolean);
+      points.forEach(function(p,k){place(rings[k],{left:p.x-9,top:p.y-9,width:18,height:18},0)});
+      var rect=ui.getBoundingClientRect();
+      if(points.some(function(p){return p.x>=rect.left-14&&p.x<=rect.right+14&&p.y>=rect.top-14&&p.y<=rect.bottom+14})){
+        var top=[80,innerHeight-rect.height-18].find(function(y){return points.every(function(p){return p.y<y-14||p.y>y+rect.height+14})});
+        if(top!=null){ui.style.top=top+"px";ui.style.bottom="auto"}
+        else{ui.style.left="12px";ui.style.transform="none"}
+      }
+      return
+    }
     var el = s.at && s.at(); if (!el) return; var r = el.getBoundingClientRect(); if (!r.width) return;
     var sc = el.closest && el.closest(".side"); if (sc) { var q = sc.getBoundingClientRect(); if (r.top < q.top + 60 || r.bottom > q.bottom) return; }
     place(rings[0], r, 3);
   }
   function enter() {
     var s = S[G.i]; draw(); if (!s) return;
+    ui.style.top=ui.style.bottom=ui.style.left=ui.style.transform="";
     if (s.at && G.i < 3) { document.querySelector('.ltab[data-l="parts"]').click(); if ($("pal-q").value) { $("pal-q").value = ""; buildPalette(); } var e = s.at(); if (e) { var g = e.closest(".pal"); if (g && g.style.display === "none" && g.previousElementSibling) g.previousElementSibling.click(); e.scrollIntoView({ block: "center" }); } }
     if (G.i === 3) setTimeout(fitView, 50);
   }

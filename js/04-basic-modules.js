@@ -7,9 +7,9 @@ var TPLS=[
 T("單動缸＋手動3/2","按鈕閥推出、放開彈簧回",[["v","hand32",300,280],["A","cyl_single",300,140]],[["f.2","v.1"],["v.2","A.A"]],"A+ A-","點手動閥切換"),
 T("單動缸＋腳踏閥","腳踏 3/2 控制單動缸",[["v","foot32",300,300],["A","cyl_single",300,140]],[["f.2","v.1"],["v.2","A.A"]],"A+ A-","點腳踏閥切換"),
 T("雙動缸＋5/2單電控","最常用：通電推出、斷電回",[["v","v52s",300,260],["A","cyl_double",290,120],["m1","silencer",230,340],["m2","silencer",420,340]],[["f.2","v.1"],["v.4","A.A"],["v.2","A.B"],["v.5","m1.1"],["v.3","m2.1"]],"A+ A-","點閥切換線圈 14"),
-T("雙動缸＋5/2雙電控","記憶型：斷電維持位置",[["v","v52d",300,260],["A","cyl_double",290,120]],[["f.2","v.1"],["v.4","A.A"],["v.2","A.B"]],"A+ A-","點閥左側＝推出、右側＝退回"),
-T("雙動缸＋5/3中封","可中途停止",[["v","v53c",300,260],["A","cyl_double",300,120]],[["f.2","v.1"],["v.4","A.A"],["v.2","A.B"]],"A+ A-","左＝推出、右＝退回、中間＝停止"),
-T("速度控制（排氣節流）","5/2＋雙側調速閥",[["v","v52s",300,280],["A","cyl_double",290,100],["q1","flowmid",200,200],["q2","flowmid",420,200]],[["f.2","v.1"],["v.4","q1.1"],["q1.2","A.A"],["v.2","q2.1"],["q2.2","A.B"]],"A+ A-","點閥切換"),
+T("雙動缸＋5/2雙電控","斷電可能維持閥位，不代表氣缸停止",[["v","v52d",300,260],["A","cyl_double",290,120]],[["f.2","v.1"],["v.4","A.A"],["v.2","A.B"]],"A+ A-","點閥左側＝推出、右側＝退回"),
+T("雙動缸＋5/3中封","中位封閉，負載與洩漏仍可能造成位移",[["v","v53c",300,260],["A","cyl_double",300,120]],[["f.2","v.1"],["v.4","A.A"],["v.2","A.B"]],"A+ A-","左＝推出、右＝退回、中間＝封閉（非機械鎖定）"),
+T("速度控制（排氣節流）","5/2＋雙側排氣調速閥",[["v","v52s",300,280],["A","cyl_double",290,100],["q1","flowout",200,200],["q2","flowout",420,200]],[["f.2","v.1"],["v.4","q1.2"],["q1.1","A.A"],["v.2","q2.2"],["q2.1","A.B"]],"A+ A-","點閥切換"),
 T("快速排氣回路","快排閥加快退回",[["v","v52s",300,280],["A","cyl_double",290,100],["q","qexh",200,190]],[["f.2","v.1"],["v.4","q.1"],["q.2","A.A"],["v.2","A.B"]],"A+ A-","點閥切換"),
 T("OR 邏輯（梭動閥）","任一按鈕即推出",[["v1","hand32",240,300],["v2","hand32",440,300],["o","shuttle",330,200],["A","cyl_single",320,60]],[["f.2","v1.1"],["f.2","v2.1"],["v1.2","o.1a"],["v2.2","o.1b"],["o.2","A.A"]],"","點任一手動閥"),
 T("AND 邏輯（雙壓閥）","兩按鈕同時才推出",[["v1","hand32",240,300],["v2","hand32",440,300],["o","twop",330,200],["A","cyl_single",320,60]],[["f.2","v1.1"],["f.2","v2.1"],["v1.2","o.1a"],["v2.2","o.1b"],["o.2","A.A"]],"","兩顆手動閥都要點"),
@@ -153,8 +153,13 @@ var _scm=showCompMenu;showCompMenu=function(cid,cx,cy){_scm.apply(this,arguments
  function commit(){render();autosave();try{renderProps()}catch(e){}}
  draw();ls.addEventListener("change",function(){var a=c.props.accessories[ls.selectedIndex];if(a){nm.value=a.nm||"";br.value=a.brand||"";md.value=a.model||"";qt.value=a.qty||1}});
  w.querySelector("#cm-accpre").addEventListener("change",function(e){var p=PRE[e.target.value];if(p){var sp=p[0].split(" ");br.value=sp.length>1?sp[0]:"";nm.value=sp.length>1?sp.slice(1).join(" "):p[0];md.value=p[1];qt.value=1}});
- w.querySelector("#cm-accadd").addEventListener("click",function(){if(!nm.value.trim()&&!md.value.trim()){toast("請輸入名稱或型號");return}c.props.accessories.push({nm:nm.value.trim(),brand:br.value.trim(),model:md.value.trim(),qty:Math.max(1,parseInt(qt.value)||1)});draw(c.props.accessories.length-1);nm.value="";br.value="";md.value="";qt.value=1;commit()});
- w.querySelector("#cm-accupd").addEventListener("click",function(){var i=ls.selectedIndex;if(i<0){toast("請先在清單選一筆");return}c.props.accessories[i]={nm:nm.value.trim(),brand:br.value.trim(),model:md.value.trim(),qty:Math.max(1,parseInt(qt.value)||1)};draw(i);commit()});
+ function accessory(){
+  if(!nm.value.trim()&&!md.value.trim()){toast("請輸入名稱或型號");return}
+  if(!validQty(+qt.value)){toast("配件數量須為正整數");return}
+  return {nm:nm.value.trim(),brand:br.value.trim(),model:md.value.trim(),qty:+qt.value}
+ }
+ w.querySelector("#cm-accadd").addEventListener("click",function(){var a=accessory();if(!a)return;c.props.accessories.push(a);draw(c.props.accessories.length-1);nm.value="";br.value="";md.value="";qt.value=1;commit()});
+ w.querySelector("#cm-accupd").addEventListener("click",function(){var i=ls.selectedIndex;if(i<0){toast("請先在清單選一筆");return}var a=accessory();if(!a)return;c.props.accessories[i]=a;draw(i);commit()});
  w.querySelector("#cm-accdel").addEventListener("click",function(){var i=ls.selectedIndex;if(i<0){toast("請先在清單選一筆");return}c.props.accessories.splice(i,1);draw(Math.min(i,c.props.accessories.length-1));commit()});
  [nm,br,md,qt].forEach(function(e){e.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();w.querySelector("#cm-accadd").click()}})});
  var hh=pm.offsetHeight;pm.style.top=Math.max(6,Math.min(cy,innerHeight-hh-8))+"px"};

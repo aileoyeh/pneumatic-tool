@@ -5,7 +5,7 @@ var NS="http://www.w3.org/2000/svg";
 function E(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
 function toast9(m){try{if(window.__toast)window.__toast(m)}catch(e){}}
 var LN={"1":1,"3":0,"5":2};
-function isV(c){try{if(!c||c.type==="island")return false;var ids=portsOf(c).map(function(p){return p.id});return ids.indexOf("1")>=0&&(ids.indexOf("3")>=0||ids.indexOf("5")>=0)&&(ids.indexOf("2")>=0||ids.indexOf("4")>=0)}catch(e){return false}}
+var isV=directionValve;
 window.__tapLine130=function(ref,def){try{if(!ref)return def;var a=String(ref).split(".");var c=findComp(a[0]);if(!isV(c)||!(a[1] in LN))return def;var l=ISLLN(c,a[1]);if(l<0)return def;if(a[1]!=="1"&&def>0)return def;if(l!==def)toast9("\u95a5 "+a[1]+" \u53e3\u5df2\u81ea\u52d5\u63a5\u5230\u95a5\u5cf6 "+["1","3","5"][l]+" \u7dda");return l}catch(e){return def}};
 var fixedOnce=false;
 function fixTaps(){var n=0;state.wires.forEach(function(w){[[w.from,w.to],[w.to,w.from]].forEach(function(pr){var a=String(pr[0]).split("."),b=String(pr[1]).split(".");var v=findComp(a[0]),is=findComp(b[0]);if(!isV(v)||!is||is.type!=="island"||!(a[1] in LN))return;var tp=(is.props.taps||[]).filter(function(t){return t.id===b[1]})[0];var want=ISLLN(v,a[1]);if(tp&&want>=0&&(a[1]==="1"?tp.line!==0:tp.line===0)){tp.line=want;n++}})});if(n&&!fixedOnce){fixedOnce=true;setTimeout(function(){toast9("\u5df2\u6821\u6b63 "+n+" \u689d\u63a5\u932f\u95a5\u5cf6\u7dda\u7684\u7ba1\u8def 3/5 \u53e3\u2192\u6392\u6c23\u7dda")},50)}}

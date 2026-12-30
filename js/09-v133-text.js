@@ -31,7 +31,7 @@ var st=document.createElement("style");st.textContent="#pal-um-grid .um svg.umth
 try{window.__um131.rebuild()}catch(e){}
 })();
 /* 3. island exhaust lines follow what the valves are connected to (valve 3/5 => exhaust line) */
-(function(){function isV(c){try{if(!c||c.type==="island")return false;var ids=portsOf(c).map(function(p){return p.id});return ids.indexOf("1")>=0&&(ids.indexOf("3")>=0||ids.indexOf("5")>=0)&&(ids.indexOf("2")>=0||ids.indexOf("4")>=0)}catch(e){return false}}
+(function(){var isV=directionValve;
 window.__islVent133=function(c,Ls){var info=Ls.map(function(){return{e:0,s:0}});var tl={};(c.props.taps||[]).forEach(function(t){tl[t.id]=t.line||0});
  function mark(li,port){if(port==="3"||port==="5")info[li].e=1;else if(port==="1")info[li].s=1}
  Ls.forEach(function(L,li){L.forEach(function(r){var a=String(r).split(".");if(a[0]!==c.id&&isV(findComp(a[0])))mark(li,a[1])})});

@@ -14,21 +14,21 @@
     if (!m0) return null;
     var r = null, m;
     /* Festo：DSBC-32-100-PPVA、ADN-25-40-A-P-A、DSNU-20-50-PPV-A、DPZ-16-20 */
-    if ((m = /^([A-Z]{2,6})-(\d{1,3})-(\d{1,4})/.exec(m0))) {
+    if ((m = /^([A-Z]{2,6})-(\d{1,3})-(\d{1,4})(?!\d)/.exec(m0))) {
       r = { brand: "Festo", series: m[1], bore: +m[2], stroke: +m[3] };
       if (/^(DPZ|DPDM|DPZJ)$/.test(m[1])) r.twin = 1;
       if (/^(ADN|AEN|ADVC|AEVC|ADVU|AEVU|ADNGF)$/.test(m[1])) r.compact = 1;
-      if (/^(DSBC|DSNU|DNC|ADN|ADVU)$/.test(m[1]) && /-S2|-S20/.test(m0)) r.thru = 1;
+      if (/^(DSBC|DSNU|DNC|ADN|ADVU)$/.test(m[1]) && /-S20?(?:-|$)/.test(m0)) r.thru = 1;
     }
     /* AirTAC：MAL20X100、SC63X100S、TN16X20S、ACQ32X50、HLS12X30S、SCD／SDAD 雙出桿 */
-    else if ((m = /^([A-Z]{1,6})(\d{1,3})X(\d{1,4})/.exec(m0))) {
+    else if ((m = /^([A-Z]{1,6})(\d{1,3})X(\d{1,4})(?!\d)/.exec(m0))) {
       r = { brand: "AirTAC", series: m[1], bore: +m[2], stroke: +m[3] };
       if (/^(TN|TR|TDA|HLS|HLH|HLQ|STM)$/.test(m[1])) r.twin = 1;
       if (/^(ACQ|ACQJ|SDA|SDAJ|ACP|MK)$/.test(m[1]) || /^SDA/.test(m[1])) r.compact = 1;
       if (/^(SCD|SDAD|MALD|MAD|ACQD|SAID|SID|SUD|SCJD|TND)$/.test(m[1])) r.thru = 1;
     }
     /* SMC：CDQ2B32-50DZ、CG1BN20-100、CM2B25-100、CJ2B16-60、MBB40-100、CP96SDB32-100、MGPM16-50、CXSM10-20、MXQ12-20 */
-    else if ((m = /^([A-Z][A-Z0-9]*?[A-Z])(\d{1,3})-(\d{1,4})/.exec(m0))) {
+    else if ((m = /^([A-Z][A-Z0-9]*?[A-Z])(\d{1,3})-(\d{1,4})(?!\d)/.exec(m0))) {
       r = { brand: "SMC", series: m[1], bore: +m[2], stroke: +m[3] };
       if (/^(CD?XS[A-Z]*|MXS[A-Z]*|MXQ[A-Z]*|CD?XW[A-Z]*)$/.test(m[1])) r.twin = 1;
       if (/^CD?Q[2SPU]|^CD?U|^CD?55|^MGP|^MGQ/.test(m[1])) r.compact = 1;
@@ -36,8 +36,10 @@
     }
     if (!r || !r.bore || r.bore > 400 || !r.stroke) return null;
     tbl(r);
+    if(!r.series_t)return null;
     r.rod = rodOf(r.bore, r.compact);
     if (r.twin) r.rod = rodOf(r.bore, true);
+    if(r.rod>=r.bore)return null;
     return r;
   }
   /* v1.6.4：後端（Notion「氣缸系列」）有登記的系列，以登記的型式為準；沒登記的照上面的規則 */
@@ -48,7 +50,7 @@
     T.forEach(function (t) {
       if (t.brand && t.brand !== r.brand) return;
       var pre = String(t.prefix || "").toUpperCase(); if (!pre) return;
-      names.forEach(function (n) { if (n.indexOf(pre) === 0 && (!best || pre.length > best.prefix.length)) best = { prefix: pre, type: t.type }; });
+      names.forEach(function (n) { if ((n===pre||r.brand==="SMC"&&n.indexOf(pre)===0) && (!best || pre.length > best.prefix.length)) best = { prefix: pre, type: t.type }; });
     });
     if (!best) return;
     var keepC = r.compact && best.type === "雙出桿";   /* 薄型雙出桿（CQ2W、ACQD）桿徑仍用薄型表 */
@@ -77,7 +79,11 @@
       var mo = String(c.props.model || "").trim();
       if (c.props._pm === mo) return;
       var first = c.props._pm === undefined; c.props._pm = mo;
-      var r = parse(mo); if (!r) return;
+      var r = parse(mo);
+      if (!r) {
+        if(!first&&c.props.calc){delete c.props.calc.twin;delete c.props.calc.thru}
+        return;
+      }
       if (first && c.props.calc && !c.props.calc._d) return; /* 舊圖手動輸入過的缸徑不覆蓋 */
       apply(c, r); hit++;
     });
@@ -106,7 +112,7 @@
   /* ---- 模擬時在氣缸旁邊顯示推力／拉力 ---- */
   function bar() { return workingBar(); }
   function forces(c) {
-    var cc = c.props.calc; if (!cc || !cc.bore) return null;
+    var cc = c.props.calc; if (!cc || !cc.bore || !cylinderEstimate(c) || designPressure(c,bar()).missing) return null;
     return theoreticalForce(c,bar());
   }
   function tags() {
@@ -126,7 +132,7 @@
       var t = document.createElementNS("http://www.w3.org/2000/svg", "text");
       t.setAttribute("x", x); t.setAttribute("y", y - 30); t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("font-family", "Arial, 'Noto Sans TC', sans-serif");
       t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "3"); t.setAttribute("paint-order", "stroke");
-      var a = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); a.textContent = "推 " + Math.round(f.push) + " N"; a.setAttribute("fill", act === "push" ? "#C0392B" : "#8A8780"); if (act === "push") a.setAttribute("font-weight", "700"); t.appendChild(a);
+      var a = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); a.textContent = "理論推 " + Math.round(f.push) + " N"; a.setAttribute("fill", act === "push" ? "#C0392B" : "#8A8780"); if (act === "push") a.setAttribute("font-weight", "700"); t.appendChild(a);
       if (f.pull) { var s = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); s.textContent = "｜"; s.setAttribute("fill", "#B5B2AC"); t.appendChild(s);
         var b = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); b.textContent = "拉 " + Math.round(f.pull) + " N"; b.setAttribute("fill", act === "pull" ? "#1F6FB2" : "#8A8780"); if (act === "pull") b.setAttribute("font-weight", "700"); t.appendChild(b); }
       if (st) { var w = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); w.textContent = "  卡住"; w.setAttribute("fill", "#C0392B"); t.appendChild(w); }
