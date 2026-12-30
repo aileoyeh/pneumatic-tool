@@ -99,13 +99,17 @@ function tableData(t){return [].filter.call(t.rows,function(r){return !r.classLi
 function copyRange(quiet){var d=selData();if(!d||!d.length)return null;return copyData(d,quiet)}
 function copyData(d,quiet){var tsv=d.map(function(r){return r.map(function(v){return String(v==null?"":v).replace(/[\t\r\n]+/g," ")}).join("\t")}).join("\r\n");
  var html='<table border="1" style="border-collapse:collapse">'+d.map(function(r){return"<tr>"+r.map(function(v){return'<td style="mso-number-format:\'\\@\'">'+esc(v)+"</td>"}).join("")+"</tr>"}).join("")+"</table>";
- clip(tsv,html);window.__bomCopy135=tsv;try{if(window.__bomFlash136)window.__bomFlash136(d)}catch(e){}
- if(!quiet&&!window.__bomFlash136)tst("已複製 "+d.length+" 列 × "+((d[0]||[]).length)+" 欄 → 到 Excel 直接 Ctrl+V 貼上");return tsv}
+ Promise.resolve(clip(tsv,html)).then(function(ok){
+  if(!ok){openModal("無法自動複製，請選取內容按 Ctrl+C",tsv,"");return}
+  window.__bomCopy135=tsv;
+  if(window.__bomFlash136)window.__bomFlash136(d);
+  else if(!quiet)tst("已複製 "+d.length+" 列 × "+((d[0]||[]).length)+" 欄 → 到 Excel 直接 Ctrl+V 貼上")
+ });return tsv}
 var pend=null;
 document.addEventListener("copy",function(e){if(!pend||!e.clipboardData)return;try{e.clipboardData.setData("text/plain",pend.t);e.clipboardData.setData("text/html",pend.h);e.preventDefault();e.stopImmediatePropagation();pend.ok=1}catch(x){}},true);
 function taCopy(s){var ta=document.createElement("textarea");ta.value=s;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}document.body.removeChild(ta);return ok}
 function clip(tsv,html){pend={t:tsv,h:html};var ok=false;try{ok=document.execCommand("copy")}catch(e){}var done=pend&&pend.ok;pend=null;if(ok&&done)return true;
- try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(tsv).catch(function(){taCopy(tsv)});return true}}catch(e){}return taCopy(tsv)}
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(tsv).then(function(){return true},function(){return taCopy(tsv)})}catch(e){console.warn(e)}return taCopy(tsv)}
 function bomVisible(){var p=q5("pg-bom");return !!(p&&p.style.display!=="none")}
 window.addEventListener("keydown",function(ev){if(!bomVisible()||!SEL.t)return;var k=(ev.key||"").toLowerCase();var ae=document.activeElement;var inInp=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
  if((ev.ctrlKey||ev.metaKey)&&k==="c"&&!inInp){copyRange(false);ev.preventDefault();ev.stopImmediatePropagation();return}

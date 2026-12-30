@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  function save(name, data, mime) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); if (window.__toast) window.__toast("已下載：" + name); }
+  function save(name, data, mime) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); if (window.__toast) window.__toast("已送出下載要求，請確認檔案：" + name); }
 
   /* =====================================================================
      DXF：把畫布上的圖形逐一轉成 LINE／POLYLINE／CIRCLE／TEXT
@@ -162,7 +162,15 @@
     S.push({ name: "元件明細", rows: [["編號", "元件", "品牌", "型號", "數量", "標籤", "站位"]].concat(bomRows().map(function (r) { return [r.no, r.nm, r.brand || "", r.model || "", r.qty, r.tag || "", r.station || ""]; })) });
     S.push({ name: "型號彙總", rows: [["編號", "元件", "品牌", "型號", "數量"]].concat(aggData().map(function (r) { return [r.nos.join(", "), r.nm, r.brand || "", r.model || "", r.qty]; })) });
     var pipes=window.pipeSheet();if(pipes.length>1)S.push({name:"配管明細",rows:pipes});
-    if (Z) { var A = Z.rows(), P = Z.bar(), lb = window.__sim.labels(); if (A.length) S.push({ name: "選型", rows: [["代號", "元件", "缸徑 mm", "桿徑 mm", "行程 mm", "次/分", "氣源 bar", "推力 N", "拉力 N", "負載 kg", "行程時間 s", "瞬間流量 Nl/min", "閥需要 Qn Nl/min", "分支管徑", "建議缸徑", "緩衝","A 上限 bar","B 上限 bar","負載率上限 %"]].concat(A.map(function (x) { var k = Z.calc(x.c), f = Z.force(x.c, P), r = x.r,p=designPressure(x.c,P); return [lb[x.c.id], (SYM[x.c.type] || {}).nm, k.bore, k.rod, k.stroke, k.cpm, P, r1(f.push), r1(f.pull), parseFloat((x.c.props.load || {}).kg) || "", r1(r.T * 10) / 10, Math.ceil(r.q), Math.ceil(r.qn), r.od ? "φ" + r.od : "φ12 以上", r.missing?"供氣路徑需核對":r.bore > 0 ? "φ" + r.bore : r.bore === -1 ? "超過 φ200" : "", r.cush || "",p.push,__sim.ACTS[x.c.type]===2?p.pull:"",loadLimit(x.c)]; })) }); }
+    if (Z) {
+      var A = Z.rows(), P = Z.bar(), lb = window.__sim.labels();
+      if (A.length) S.push({ name: "選型", rows: [["代號","元件","缸徑 mm","桿徑 mm","行程 mm","次/分","氣源 bar","理論推力 N","理論拉力 N","負載 kg","行程時間 s","行程流量估值 Nl/min","閥需要 Qn Nl/min","分支管徑","建議缸徑","緩衝估算","A 上限 bar","B 上限 bar","負載率上限 %","說明"]].concat(A.map(function (x) {
+        var c=x.c,k=Z.calc(c),r=x.r,p=designPressure(c,P),f=Z.force(c,P),kg=(c.props.load||{}).kg;
+        var base=[lb[c.id],SYM[c.type].nm,k.bore,k.rod,k.stroke,k.cpm,P];
+        if(r.unrated)return base.concat(["","",kg==null?"":kg,r.T,"","","","","","","","",r.note]);
+        return base.concat([f.push?r1(f.push):"",f.pull?r1(f.pull):"",kg==null?"":kg,r.T,Math.ceil(r.q),Math.ceil(r.qn),r.od?"φ"+r.od:"φ12 以上",r.bore>0?"φ"+r.bore:r.bore===-1?"超過 φ200":"",r.cush||"",p.push,__sim.ACTS[c.type]===2?p.pull:"",loadLimit(c),r.note||"初估，未扣背壓、摩擦與彈簧力"]);
+      })) });
+    }
     if (V) {
       var io = V.ioRows(); if (io.length) S.push({ name: "IO 點位", rows: [["類別", "位址", "編號", "標籤", "點位", "動作", "型號", "備註"]].concat(io.map(function (r) { return [r.kind === "Y" ? "輸出" : r.kind === "X" ? "輸入" : "類比輸出", r.addr, r.no || "", r.tag, r.what, r.auto, r.model, r.memo]; })) });
       var sf=window.safeSheet();if(sf.length>1)S.push({name:"斷電斷氣狀態",rows:sf});

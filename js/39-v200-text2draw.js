@@ -17,7 +17,7 @@
   function branch(id) {
     if (cache[id]) return JSON.parse(cache[id]);
     var m = mod(id), keep = state, st = { schemaVersion: 2, meta: { sym190: 0 }, comps: m.c.map(function (a) { var p = { brand: "", model: "", tag: a[6] || "", station: "", accessories: [] }; if (a[7]) for (var k in a[7]) p[k] = a[7][k]; return { id: a[0], type: a[1], x: a[2], y: a[3], rot: a[4], mir: !!a[5], props: p }; }),
-      wires: m.w.map(function (a, i) { var w = { id: "w" + i, from: a[0], to: a[1], dia: a[2] }; if (a[3] && a[3].length) { w.route = []; for (var j = 0; j < a[3].length; j += 2) w.route.push({ x: a[3][j], y: a[3][j + 1] }); } if (a[4]) w.color = a[4]; return w; }), buses: [], groups: [], notes: [], docks: [] };
+      wires: m.w.map(function (a, i) { var w = { id: "w" + i, from: a[0], to: a[1], dia: a[2] }; if(w.dia==="膠管")w.hose=true; if (a[3] && a[3].length) { w.route = []; for (var j = 0; j < a[3].length; j += 2) w.route.push({ x: a[3][j], y: a[3][j + 1] }); } if (a[4]) w.color = a[4]; return w; }), buses: [], groups: [], notes: [], docks: [] };
     if (window.__mig190) window.__mig190(st);
     var isS = function (r) { return SUP.test(String(r).split(".")[0]); }, inl = [];
     try {
@@ -55,14 +55,14 @@
         c.id = pre + c.id; c.x += dx; c.y += dy; var t = String(c.props.tag || "").trim(), isA = !!S.ACTS[c.type];
         if (isA && u.name) t = tg.length < 2 ? (tg.length && !t ? "" : u.name) : t ? u.name + " " + t : "";
         if (isA && /^(cyl_|rodless$|gripper|rotary$|bellows$)/.test(c.type)) {
-          var k = c.props.calc || (c.props.calc = { bore: 20, rod: 8, stroke: 100, cpm: 10, _d: 1 }); if (u.bore) { k.bore = u.bore; var bb = window.__sel180.BORE.filter(function (q) { return q[0] <= u.bore; }).pop(); if (bb) k.rod = bb[1]; delete k._d; } if (u.stroke) { k.stroke = u.stroke; delete k._d; }
+          var k = c.props.calc || (c.props.calc = { bore: 20, rod: 8, stroke: 100, cpm: 10, _d: 1 }); if (u.bore) { k.bore = u.bore; var bb = window.__sel180.BORE.filter(function (q) { return q[0] <= u.bore; }).pop(); k.rod = bb ? bb[1] : 2; delete k._d; } if (u.stroke) { k.stroke = u.stroke; delete k._d; }
           if (u.kg) c.props.load = { kg: u.kg, mt: u.dir || (/^(V|T04)/.test(u.m) ? (/^(V02|T04)/.test(u.m) ? "vu" : "vd") : "h") }; if (u.t) c.props.simT = u.t;
-          if (u.kg && !u.bore) { var z = window.__sel180.size(c); if (z.bore > 0) { k.bore = z.bore; k.rod = z.rod; delete k._d; } }   /* 有負載沒寫缸徑：照選型助手選 */
+          if (u.kg && !u.bore) { var z = window.__sel180.size(c,5); if (z.bore > 0) { k.bore = z.bore; k.rod = z.rod; delete k._d; } }
         }
         if (t && c.type !== "note") { var g = t, m = /^(.*?)(\d+)$/.exec(t), q = 2; while (used[g.toUpperCase()]) g = m && !(isA && u.name) ? m[1] + (+m[2] + q++ - 1) : t + " " + q++; used[g.toUpperCase()] = 1; c.props.tag = g; }
         C.push(c);
       });
-      b.w.forEach(function (w) { wire(pre + w.from, pre + w.to, w.dia, (w.route || []).map(function (q) { return [q.x + dx, q.y + dy]; })).color = w.color; });
+      b.w.forEach(function (w) { var line=wire(pre + w.from, pre + w.to, w.dia, (w.route || []).map(function (q) { return [q.x + dx, q.y + dy]; }));line.color=w.color;if(w.hose)line.hose=true; });
       b.inl.forEach(function (l) { drops.push({ to: pre + l.to, x: l.x + dx, dia: l.dia || "", r: l.r.map(function (q) { return [q[0] + dx, q[1] + dy]; }) }); });
       x = b.x2 + dx + 60;
     });

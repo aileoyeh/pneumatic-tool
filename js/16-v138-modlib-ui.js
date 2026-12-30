@@ -17,6 +17,7 @@
     });
     var wires = m.w.map(function (a, i) {
       var w = { id: "w" + (i + 1), from: a[0], to: a[1], dia: a[2] };
+      if(w.dia==="膠管")w.hose=true;
       if (a[3] && a[3].length) { w.route = []; for (var j = 0; j < a[3].length; j += 2) w.route.push({ x: a[3][j], y: a[3][j + 1] }); }
       if (a[4]) w.color = a[4];
       return w;
@@ -216,6 +217,7 @@
     h += '<div class="mact"><button class="btn pri" id="lib-ins">插入到圖面</button><button class="btn" id="lib-new">開成新圖</button></div>';
     if (sup) h += '<label class="msup"><input type="checkbox" id="lib-sup"' + (empty ? " checked" : "") + "> 連同氣源（氣源、三點組合）一起插入</label>";
     if (sup && !empty) h += '<label class="msup"><input type="checkbox" id="lib-link" checked> 不帶氣源時，自動接到圖上的主管路</label>';
+    h += '<p class="mlead">原理範例，非安全驗證。記憶閥不鎖缸，封閉仍可能洩漏；垂直軸及夾持需另驗證防墜。</p>';
     if (m.use) h += '<p class="mlead">' + esc(m.use) + "</p>";
     if (m.sel) h += "<h3>什麼時候用</h3><p>" + esc(m.sel) + "</p>";
     if (m.warn) h += "<h3>注意</h3><p>" + esc(m.warn) + "</p>";
@@ -231,8 +233,8 @@
       h += '<h3>組成模組</h3><div class="mmods">' + (m.supply ? (typeof m.supply === "string" && BY[m.supply] ? '<button class="mlink" data-go="' + m.supply + '">' + m.supply + " " + esc(BY[m.supply].name) + "</button>" : '<span class="mlink off">氣源：自訂組合</span>') : "") + m.modules.map(function (p) { var mm = BY[p[0]]; return '<button class="mlink" data-go="' + p[0] + '">' + p[0] + " " + esc(p[1] || (mm ? mm.name : "")) + "</button>"; }).join("") + "</div>";
     }
     if (m.parts) h += '<h3>元件</h3><p class="mparts">' + Object.keys(m.parts).map(function (k) { return esc(k) + (m.parts[k] > 1 ? " ×" + m.parts[k] : ""); }).join("、") + "</p>";
-    var SIMTXT = { pass: "各閥位與斷氣狀態已用動作模擬驗證", part: "部分狀態模擬器無法判斷，其餘已驗證", none: "只做迴路檢查，沒有做動作模擬" };
-    if (SIMTXT[m.sim]) h += '<h3>驗證</h3><p class="mver v-' + m.sim + '">' + SIMTXT[m.sim] + "。這是原理圖，沒有選型，也沒有上機驗證。</p>";
+    var SIMTXT = { pass: "有模擬紀錄", part: "僅部分狀態有模擬紀錄", none: "無動作模擬紀錄" };
+    if (SIMTXT[m.sim]) h += '<h3>範例資料</h3><p class="mver">' + SIMTXT[m.sim] + "。狀態表是範例註解，不隨圖面更新；請重新檢查配管與失效狀態。</p>";
     box.innerHTML = h; box.hidden = false; box.setAttribute("data-title", m.id + " " + m.name);
     try { box.querySelector(".mprev").appendChild(mini(m, true)); } catch (e) {}
     box.querySelector("#lib-ins").onclick = function () { var s = box.querySelector("#lib-sup"), lk = box.querySelector("#lib-link"); insert(m, { supply: s ? s.checked : true, link: lk ? lk.checked : true }); };

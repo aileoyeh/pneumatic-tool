@@ -2,8 +2,8 @@
 /* ===== v1.34: expert circuit check, status bar, shortcuts, duplicate-wire guard, island line roles ===== */
 (function(){
 function toast(m){try{if(window.__toast)window.__toast(m)}catch(e){}}
-function isV(c){try{if(!c||c.type==="island")return false;var ids=portsOf(c).map(function(p){return p.id});return ids.indexOf("1")>=0&&(ids.indexOf("3")>=0||ids.indexOf("5")>=0)&&(ids.indexOf("2")>=0||ids.indexOf("4")>=0)}catch(e){return false}}
-var ACTRE=/^cyl|^gripper|^rodless$|^rotary$|^bellows$/;function isAct(c){return !!(c&&ACTRE.test(c.type))}
+var isV=directionValve;
+function isAct(c){return !!(c&&__sim.ACTS[c.type]&&__sim.ACTS[c.type]!==9)}
 function nmOf(c){var d=SYM[c.type]||{};var lb={};try{lb=window.__sim.labels()||{}}catch(e){}return(lb[c.id]?lb[c.id]+" ":(c.no?c.no+". ":""))+(d.nm||c.type)}
 /* 1. duplicate / self wires are dropped */
 function dedupe(){if(!state||!state.wires)return 0;var seen={},out=[],n=0;state.wires.forEach(function(w){if(!w)return;if(w.from===w.to){n++;return}var k=[String(w.from),String(w.to)].sort().join("|");if(seen[k]){n++;return}seen[k]=1;out.push(w)});if(n){state.wires.length=0;out.forEach(function(w){state.wires.push(w)});toast("已略過重複或自己接自己的管路 "+n+" 條")}return n}
@@ -20,7 +20,7 @@ var _pl=window.__plab131;window.__plab131=function(c,p){try{if(c&&c.type==="isla
 function connSet(){var s={};state.wires.forEach(function(w){s[w.from]=1;s[w.to]=1});(state.docks||[]).forEach(function(d){s[d.a]=1;s[d.b]=1});return s}
 function bbox(c){var sz=sizeOf(c);var r90=((c.rot||0)%180)!==0;var w=r90?sz.h:sz.w,h=r90?sz.w:sz.h;var cx=c.x+sz.w/2,cy=c.y+sz.h/2;return{c:c,x1:cx-w/2,y1:cy-h/2,x2:cx+w/2,y2:cy+h/2,a:w*h}}
 function check(){var out=[];function add(lv,ids,msg){out.push({lv:lv,ids:ids,msg:msg})}var cs=state.comps,cn=connSet();
- var hasAir=cs.some(function(c){return /^(air_source|compressor)$/.test(c.type)});if(!hasAir&&cs.some(function(c){return isAct(c)||isV(c)}))add(0,[],"圖面沒有「氣源」元件，模擬時無法供氣");
+ var hasAir=cs.some(function(c){return /^(air_source|compressor)$/.test(c.type)});if(!hasAir&&cs.some(function(c){return isAct(c)||isV(c)}))add(0,[],"圖面沒有壓縮空氣源；模擬可能使用虛擬供氣，不能驗證實際供氣");
  state.wires.forEach(function(w){[w.from,w.to].forEach(function(r){var a=String(r).split(".");var c=findComp(a[0]);var ok=false;if(c){var rest=a.slice(1).join(".");ok=/^e:/.test(rest)||portsOf(c).some(function(p){return p.id===a[1]})}if(!ok)add(0,c?[c.id]:[],"有管路接到不存在的接口，請刪除後重新拉線")})});
  cs.forEach(function(c){if(c.type!=="island"||c.rot||c.mir)return;var r=islInfo(c);r.info.forEach(function(x,li){if(x.e&&x.s)add(0,[c.id],"閥島 "+["1","3","5"][li]+" 線同時接到電磁閥的供氣口(1)與排氣口(3/5)，供排氣互衝")});
   if(r.any)r.vent.forEach(function(v,li){if(v)return;var ln=["1","3","5"][li];var open=[ln+"L",ln+"R"].filter(function(e){return !cn[c.id+"."+e]});if(open.length===2)add(0,[c.id],"閥島供氣線（"+ln+" 線）兩端都沒有接氣源");else if(open.length)add(1,[c.id],"閥島供氣線 "+open.join("、")+" 端口未接塞頭，會漏氣")})});

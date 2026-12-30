@@ -19,7 +19,7 @@ function isValve(t){return !!(V2[t]||V3[t])}
 function ctrlable(c){return !!(ELEC[c.type]||MAN[c.type])}
 function vstate(c){var t=c.type,k=ELEC[t],id=c.id;
  if(SIM.force&&SIM.force[id]!=null)return SIM.force[id];
- if(PIL2[t]){var p14=!!SIM.pilot[id+":14"],p12=!!SIM.pilot[id+":12"];if(t==="v53pc"){if(p14&&!p12)return"a";if(p12&&!p14)return"b";return"m"}if(p14&&!p12)SIM.vs[id]="a";else if(p12&&!p14)SIM.vs[id]="b";return SIM.vs[id]||"b"}
+ if(PIL2[t]){var p14=!!SIM.pilot[id+":14"],p12=!!SIM.pilot[id+":12"];if(V3[t]){if(p14&&!p12)return"a";if(p12&&!p14)return"b";return"m"}if(p14&&!p12)SIM.vs[id]="a";else if(p12&&!p14)SIM.vs[id]="b";return SIM.vs[id]||"b"}
  if(t==="hand53")return SIM.man[id]||"m";
  if(PIL[t])return SIM.pilot[id]?"a":"b";
  if(MAN[t])return SIM.man[id]?"a":"b";
@@ -60,12 +60,18 @@ function compute0(designBar){
   state.comps.forEach(function(v){if(!isValve(v.type)||!v.props.station)return;var sz=sizeOf(v);var cx=v.x+sz.w/2,cb=v.y+sz.h;if(Math.abs(cb-(c.y+6))<4&&cx>c.x&&cx<c.x+W){L0.push(v.id+".1");if(hasPort(v,"3")){L1.push(v.id+".3");dg(v.id+".3")}if(hasPort(v,"5")){L2.push(v.id+".5");dg(v.id+".5")}dg(v.id+".1")}});
   [L0,L1,L2].forEach(function(Lx){isl.push(Lx);for(var i=1;i<Lx.length;i++)u(Lx[0],Lx[i])});(window.__islVent133?window.__islVent133(c,[L0,L1,L2]):[L1[0],L2[0]]).forEach(function(x){vents.push(x)})});
  state.comps.forEach(function(c){var t=BT(c.type),id=c.id;function P(p){return id+"."+p}
-  if(t==="air_source")src.push(P("OUT"));
-  else if(designBar&&isRegulator(c))pE.push([P("1"),P("2"),c.props.pset180||designBar]);
+  if(t==="air_source"){if(!designBar&&SIM.cut)vents.push(P("OUT"));else src.push(P("OUT"))}
+  else if(isRegulator(c)){
+   // 與壓力流量模型一致：未畫出旁通時，不假設可經調壓閥逆向排氣。
+   pE.push([P("1"),P("2"),c.props.pset180||designBar]);vE.push([P("1"),P("2")])
+  }
   else if(designBar&&isValve(t)){
    valveConn(c.type,"*").forEach(function(pair){
     if(pair[0]==="1"&&/^(2|4)$/.test(pair[1]))pE.push([P("1"),P(pair[1])])
    })
+  }
+  else if(/^flow(in|out|mid)$/.test(t)&&c.props.open180===0){
+   if(t!=="flowmid"){var free=t==="flowout"?[P("2"),P("1")]:[P("1"),P("2")];pE.push(free);vE.push(free);chk.push(free)}
   }
   else if(PASS[t])bi(P("1"),P("2"));
   else if(ALLC[t]){var ps=portsOf(c);for(var i=1;i<ps.length;i++)bi(P(ps[0].id),P(ps[i].id))}
@@ -111,7 +117,14 @@ function compute0(designBar){
  ch=true;while(ch){ch=false;qEn.forEach(function(e){if(Qn[e[0]]&&!Qn[e[1]]&&!Pn[e[1]]){Qn[e[1]]=1;ch=true}})}
  return{n:f,P:Pn,V:Vn,Q:Qn,vEn:vEn,isl:isl,vents:vents,src:src,deg:deg}}
 function pst(net,ref){var r=net.n(ref);return net.P[r]?"P":(net.Q[r]?"Q":(net.V[r]?"V":"-"))}
-function actTarget(c,net){if(ACTS[c.type]===9){return{t:pst(net,c.id+".V")==="Q"?1:0}}/* v1.6：吸盤也能排進動作順序：吸盤+＝吸附、吸盤-＝放開 */var a=pst(net,c.id+".A");if(ACTS[c.type]===3||ACTS[c.type]===1){var ex3=ACTS[c.type]===1?1:0;var nos=SIM.cut||!state.comps.some(function(q){return /^(air_source|compressor)$/.test(q.type)&&state.wires.some(function(w){return String(w.from).split(".")[0]===q.id||String(w.to).split(".")[0]===q.id})});if(a==="P")return{t:ex3};if(a==="V"||nos)return{t:1-ex3};return{t:null}}
+function actTarget(c,net){if(ACTS[c.type]===9){var vac=pst(net,c.id+".V");return{t:vac==="Q"?1:vac==="-"?null:0}}
+ var a=pst(net,c.id+".A");
+ if(ACTS[c.type]===3||ACTS[c.type]===1){
+  var ex3=ACTS[c.type]===1?1:0;
+  if(a==="P")return{t:ex3};
+  if(a==="V"&&c.type!=="cyl_ext")return{t:1-ex3};
+  return{t:null}
+ }
  var b=pst(net,c.id+".B");
  if(a==="P"&&b!=="P")return b==="V"?{t:1}:{t:null,stall:"B",want:1};
  if(b==="P"&&a!=="P")return a==="V"?{t:0}:{t:null,stall:"A",want:0};
@@ -142,14 +155,25 @@ function applyState(c,s){var id=c.id,k=ELEC[c.type];
  if(c.type==="hand53"){SIM.man[id]=s;return}
  if(MAN[c.type]){SIM.man[id]=(s==="a");return}
  if(k==="s"){SIM.coil[id+":14"]=(s==="a");return}
- if(k==="d"){SIM.vs[id]=s;SIM.coil[id+":14"]=(s==="a");SIM.coil[id+":12"]=(s==="b");SIM.pulse.push(id);return}
+ if(k==="d"){delete manualPulse[id];SIM.vs[id]=s;SIM.coil[id+":14"]=(s==="a");SIM.coil[id+":12"]=(s==="b");SIM.pulse.push(id);return}
  if(k==="3"){SIM.coil[id+":14"]=(s==="a");SIM.coil[id+":12"]=(s==="b")}}
 function releasePulses(){SIM.pulse.forEach(function(id){SIM.coil[id+":14"]=false;SIM.coil[id+":12"]=false});SIM.pulse=[]}
 /* ---------- 動作順序 ---------- */
 function parseSeq(txt){var s=String(txt||"").replace(/＋/g,"+").replace(/[－−–]/g,"-").replace(/[，,；;→]/g," ");s=joinSpacedLabels(s);var toks=s.split(/\s+/).filter(Boolean);if(!toks.length){var au9=window.__autoSeq129&&window.__autoSeq129();if(au9){toks=joinSpacedLabels(au9).split(/\s+/).filter(Boolean);var sq9=document.getElementById("sim-seq");if(sq9)sq9.value=au9;try{state.meta=state.meta||{};state.meta.simSeq=au9}catch(e){}if(window.__toast)window.__toast("未輸入動作順序：已自動產生「"+au9+"」往復")}else throw"請先輸入動作順序，例如：A+ B+ B- A-"}
- return toks.map(function(tk){var st={moves:[],wait:0,raw:tk};tk.split("&").forEach(function(p){if(!p)return;var m=/^[Tt](\d+(?:\.\d+)?)$/.exec(p);if(m){st.wait=Math.max(st.wait,parseFloat(m[1]));return}var m2=/^(.+?)([+\-])$/.exec(p);if(!m2)throw"無法解析「"+p+"」（格式：A+ / A- / A+&B+ / T1.5）";var c=byLabel(m2[1]);if(!c)throw"找不到致動器「"+m2[1]+"」（可用："+Object.values(labels()).join("、")+"）";st.moves.push({c:c,t:m2[2]==="+"?1:0})});return st})}
+ return toks.map(function(tk){
+  var st={moves:[],wait:0,raw:tk};
+  tk.split("&").forEach(function(p){
+   if(!p)throw "「"+tk+"」的 & 前後都要有動作，例如 A+&B+";
+   var m=/^[Tt](\d+(?:\.\d+)?)$/.exec(p);
+   if(m){if(!Number.isFinite(+m[1]))throw "等待時間超出範圍";st.wait=Math.max(st.wait,+m[1]);return}
+   var m2=/^(.+?)([+\-])$/.exec(p);if(!m2)throw"無法解析「"+p+"」（格式：A+ / A- / A+&B+ / T1.5）";
+   var c=byLabel(m2[1]);if(!c)throw"找不到致動器「"+m2[1]+"」（可用："+Object.values(labels()).join("、")+"）";
+   if(st.moves.some(function(x){return x.c===c}))throw "「"+tk+"」重複指定同一致動器，請分成兩步";
+   st.moves.push({c:c,t:m2[2]==="+"?1:0})
+  });return st
+ })}
 function snap(){var o={};actList().forEach(function(c){o[c.id]=SIM.pos[c.id]||0});return o}
-function msg(h,cls){var m=$("sim-msg");if(m){m.innerHTML=h;m.style.color=cls==="err"?"#C62828":(cls==="ok"?"#2E7D32":"#37474F")}}
+function msg(h,cls){var m=$("sim-msg");if(m){m.textContent=h;m.style.color=cls==="err"?"#C62828":(cls==="ok"?"#2E7D32":"#37474F")}}
 function runSeq(mode){var steps;try{steps=parseSeq(($("sim-seq")||{}).value)}catch(e){msg(""+e,"err");return}
  resetTiming();releasePulses();SIM.seq={steps:steps,mode:mode,cycle:1,i:0,stepT:0,cycT:0,state:"run",rec:{snaps:[snap()],durs:[]},prevRec:null,last:null};msg(mode==="loop"?"連續循環中…（按「停止」）":(mode==="step"?"單步執行：步驟 1":"執行中…"));startStep(0);sampleTiming(compute(),0)}
 function startStep(i){var q=SIM.seq,S=q.steps[i];q.i=i;q.stepT=0;q.state="run";if(S.moves.length){var f=findCtrl(S.moves);if(!f){q.state="err";msg("步驟 "+(i+1)+"「"+S.raw+"」：找不到能驅動的閥位組合——請檢查該致動器的配管是否接到方向閥 2／4 口、氣源是否接通","err");return}Object.keys(f).forEach(function(id){var c=findComp(id);if(c)applyState(c,f[id])})}}
@@ -161,18 +185,30 @@ function seqTick(dt){var q=SIM.seq;if(!q||q.state!=="run")return;q.stepT+=dt;q.c
  else if(q.mode==="step"){q.state="pause";q.next=ni;msg("步驟 "+(q.i+1)+"「"+S.raw+"」完成（"+q.stepT.toFixed(2)+" s）｜按「單步」執行下一步：「"+q.steps[ni].raw+"」")}
  else startStep(ni)}
 function stepBtn(){var q=SIM.seq;if(q&&q.state==="pause"){startStep(q.next);msg("單步執行：步驟 "+(q.next+1));return}runSeq("step")}
-function stopSeq(){var q=SIM.seq;if(q&&(q.state==="run"||q.state==="pause")){q.state="stop";msg("已停止（停在步驟 "+(q.i+1)+"）")}}
-function resetSim(){SIM.seq=null;SIM.coil={};SIM.man={};SIM.vs={};SIM.pulse=[];Object.keys(SIM.pos).forEach(function(k){delete SIM.pos[k]});actList().forEach(function(c){SIM.pos[c.id]=0});SIM.stall={};resetTiming();msg("已重置：所有線圈斷電、致動器回原點");render();buildPanel()}
+function stopSeq(){var q=SIM.seq;if(q&&(q.state==="run"||q.state==="pause")){q.state="stop";releasePulses();msg("已停止順序（步驟 "+(q.i+1)+"），閥位與致動器仍可能動作")}}
+var manualPulse={};
+function initSim(){
+ manualPulse={};SIM.t=0;SIM.cut=false;SIM.virt=false;SIM.net=null;SIM.force=null;
+ SIM.seq=null;SIM.coil={};SIM.man={};SIM.vs={};SIM.pulse=[];SIM.pilot={};SIM.stall={};SIM.mov={};SIM.anyMov=false;
+ Object.keys(SIM.pos).forEach(function(k){delete SIM.pos[k]});actList().forEach(function(c){SIM.pos[c.id]=0});
+ if(window.__phys180)window.__phys180.reset();
+ resetTiming()
+}
+function resetSim(){initSim();msg("模擬已重置：恢復供氣、線圈斷電、位置歸零；元件可能隨初始閥位動作");render();buildPanel();tick(0)}
 /* ---------- 迴圈 ---------- */
 var lastTs=0,lastPanel=0;
 var simFrame;
 function loop(ts){if(!SIM.on)return;if(!SIM.manualClock){var dt=lastTs?Math.min(0.05,(ts-lastTs)/1000):0;tick(dt)}lastTs=ts;simFrame=requestAnimationFrame(loop)}
-function tick(dt){if(!SIM.on)return;var sdt=dt*SIM.speed;SIM.t+=sdt;if(window.__plc180)window.__plc180.scan(sdt);var net=compute();SIM.net=net;var any=false,changed=[];
+function tick(dt){if(!SIM.on)return;var sdt=dt*SIM.speed;SIM.t+=sdt;
+ Object.keys(manualPulse).forEach(function(id){if(SIM.t+1e-9>=manualPulse[id]){SIM.coil[id+":14"]=SIM.coil[id+":12"]=false;delete manualPulse[id]}});
+ if(window.__plc180)window.__plc180.scan(sdt);var net=compute();SIM.net=net;var any=false,changed=[];
  var PH=window.__phys180&&window.__phys180.on?window.__phys180.step(sdt,net):null;
  if(PH)Object.keys(PH).forEach(function(id){var c=findComp(id),p0=SIM.pos[id]||0,p1=PH[id];SIM.mov[id]=0;if(c&&Math.abs(p1-p0)>1e-7){SIM.pos[id]=p1;SIM.mov[id]=p1>p0?1:-1;any=true;changed.push(c)}});
  actList().forEach(function(c){if(SIM.pos[c.id]==null)SIM.pos[c.id]=0;var r=actTarget(c,net),p=SIM.pos[c.id];SIM.stall[c.id]=r.stall||null;if(PH&&PH[c.id]!=null)return;SIM.mov[c.id]=0;
   if(r.t!=null&&Math.abs(r.t-p)>1e-6){var T=actT(c);var np=r.t>p?Math.min(r.t,p+sdt/T):Math.max(r.t,p-sdt/T);if(Math.abs(r.t-np)<1e-6)np=r.t;if(np!==p){SIM.pos[c.id]=np;SIM.mov[c.id]=r.t>p?1:-1;any=true;changed.push(c)}}});
- SIM.anyMov=any;changed.forEach(redrawComp);var q0=SIM.seq,k0=q0?q0.state+q0.i+q0.cycle:"";seqTick(sdt);overlay(net);var q1=SIM.seq,k1=q1?q1.state+q1.i+q1.cycle:"";
+ SIM.anyMov=any;changed.forEach(redrawComp);var q0=SIM.seq,k0=q0?q0.state+q0.i+q0.cycle:"";seqTick(sdt);var q1=SIM.seq,k1=q1?q1.state+q1.i+q1.cycle:"";
+ if(k0!==k1)SIM.net=net=compute();
+ overlay(net);
  sampleTiming(net,sdt,k0!==k1);
  var now=Date.now();if(now-lastPanel>90||!dt||k0!==k1||q0!==q1){lastPanel=now;panelUpdate()}}
 function redrawComp(c){var g=cv.querySelector('g[data-comp="'+c.id+'"]');if(!g)return;var kids=[].slice.call(g.childNodes);kids.forEach(function(k,i){if(i===0)return;if(k.getAttribute&&k.getAttribute("data-port"))return;g.removeChild(k)});var gi=E("g",{"data-simbody":"1"});g.insertBefore(gi,g.childNodes[1]||null);try{SYM[c.type].draw(gi,c)}catch(e){}}
@@ -194,7 +230,7 @@ function overlay(net){if(!SIM.on||!net)return;[].slice.call(cv.querySelectorAll(
   if(ELEC[t]){["14","12"].forEach(function(q){if(!SIM.coil[c.id+":"+q])return;var cb=SYM[c.type].coil190?SYM[c.type].coil190(c,q):(q==="14"?[0,20,16,12]:(COILR[t]||[0,0]).concat([16,12]));E("rect",{x:cb[0],y:cb[1],width:cb[2],height:cb[3],fill:"#E53935","fill-opacity":.75,"pointer-events":"none","data-simov":"1"},g)})}
   if(ACTS[t]&&SIM.stall[c.id])ovText(g,sizeOf(c).w/2,-6,"排氣受阻","#C62828",12);
   if(t==="reed"&&reedLit(c))E("circle",{cx:18,cy:10,r:6,fill:"#00C853",stroke:"#1B5E20","stroke-width":1,"pointer-events":"none","data-simov":"1"},g);
-  if(t==="gauge"||t==="psw_e"||t==="vac_sw"||t==="flowsw"){var pid=(portsOf(c)[0]||{}).id;var s2=pst(net,c.id+"."+pid);if(s2==="P"||s2==="Q"){var sz2=sizeOf(c);E("circle",{cx:sz2.w-4,cy:4,r:5,fill:s2==="P"?"#00C853":"#00ACC1","pointer-events":"none","data-simov":"1"},g)}}
+  if(t==="gauge"||t==="psw_e"||t==="vac_sw"||t==="flowsw"){var pid=(portsOf(c)[0]||{}).id;var s2=pst(net,c.id+"."+pid);if(s2===(t==="vac_sw"?"Q":"P")){var sz2=sizeOf(c);E("circle",{cx:sz2.w-4,cy:4,r:5,fill:s2==="P"?"#00C853":"#00ACC1","pointer-events":"none","data-simov":"1"},g)}}
   if(t==="blowoff"&&pst(net,c.id+".1")==="P"){[12,20,28].forEach(function(y){E("line",{x1:60,y1:y,x2:86,y2:y+(y-20)*0.6,stroke:"#1E88E5","stroke-width":2,"class":"simflow","pointer-events":"none","data-simov":"1"},g)})}
   if(t==="vac_gauge"&&pst(net,c.id+".V")==="Q")ovText(g,sizeOf(c).w/2,-4,"-80kPa","#00838F",11);
   if(t==="vac_mod"&&vstate(c)==="a"&&pst(net,c.id+".1")==="P")ovText(g,sizeOf(c).w/2,-4,"真空 ON","#00838F",11);
@@ -208,7 +244,7 @@ function operate(c,fx){var id=c.id,k=ELEC[c.type];
  if(c.type==="hand53"){var cur=SIM.man[id]||"m";SIM.man[id]=fx<1/3?(cur==="a"?"m":"a"):(fx>2/3?(cur==="b"?"m":"b"):"m")}
  else if(MAN[c.type]){SIM.man[id]=!SIM.man[id]}
  else if(k==="s"){SIM.coil[id+":14"]=!SIM.coil[id+":14"]}
- else if(k==="d"){var a=fx<0.5;SIM.coil[id+":14"]=a;SIM.coil[id+":12"]=!a;vstate(c);setTimeout(function(){SIM.coil[id+":14"]=false;SIM.coil[id+":12"]=false},300)}
+ else if(k==="d"){var a=fx<0.5;SIM.coil[id+":14"]=a;SIM.coil[id+":12"]=!a;vstate(c);manualPulse[id]=SIM.t+.3}
  else if(k==="3"){if(fx<1/3){var on=!SIM.coil[id+":14"];SIM.coil[id+":14"]=on;SIM.coil[id+":12"]=false}else if(fx>2/3){var on2=!SIM.coil[id+":12"];SIM.coil[id+":12"]=on2;SIM.coil[id+":14"]=false}else{SIM.coil[id+":14"]=false;SIM.coil[id+":12"]=false}}
  if(SIM.manualClock)tick(0)}
 /* ---------- 面板 ---------- */
@@ -216,7 +252,7 @@ var css=document.createElement("style");css.textContent=".simflow{stroke-dasharr
 var pnl=document.createElement("div");pnl.id="simpanel";pnl.style.cssText="position:fixed;right:14px;top:96px;width:410px;max-height:calc(100vh - 120px);overflow:auto;background:#fff;border:1px solid #cfd8dc;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:60;font-size:12.5px;padding:10px 12px;display:none";
 pnl.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px">動作模擬</b><span id="sim-stat" style="flex:1;color:#607D8B;font-size:11.5px"></span><button class="btn" id="sim-exit">結束模擬</button></div>'+
 '<div style="margin-top:6px"><span class="lg"><s style="border-color:#1E88E5"></s>加壓</span><span class="lg"><s style="border-color:#FB8C00;border-top-style:dashed"></s>排氣中</span><span class="lg"><s style="border-color:#9E9E9E"></s>大氣</span><span class="lg"><s style="border-color:#00ACC1"></s>真空</span><span class="lg"><s style="border-color:#BDBDBD;border-top-style:dotted"></s>封閉</span></div>'+
-'<h4>手動操作（方向閥）</h4><div style="color:#78909C;font-size:11.5px">也可直接點圖上的閥：單線圈點一下切換；雙線圈／5/3 點左側＝線圈 14、右側＝線圈 12、5/3 點中間＝回中位</div><div id="sim-valves"></div>'+
+'<h4>手動操作（方向閥）</h4><div style="color:#78909C;font-size:11.5px">單線圈點一下切換；雙線圈左／右為工具代碼 14／12，三位置閥點中間回中位。斷氣只排空氣源端，調壓閥不假設可逆流。綠燈僅提示管壓或端點，非實測流量。</div><div id="sim-valves"></div>'+
 '<h4>致動器（行程時間可調）</h4><table id="sim-acts"></table>'+
 '<h4>動作順序</h4><textarea id="sim-seq" rows="2" placeholder="例：A+ B+ B- A-" style="font-family:Consolas,monospace;font-size:13px"></textarea><div style="color:#78909C;font-size:11.5px;margin:3px 0">語法：A+ 伸出／夾持、A- 縮回／放開；吸盤用標籤，例如 吸盤+ 吸附、吸盤- 放開；A+&amp;B+ 同時動作；T1.5 等待 1.5 秒。系統自動找出要切換的閥。</div>'+
 '<div class="btnrow"><button class="btn pri" id="sim-run">執行一次</button><button class="btn" id="sim-loop">連續循環</button><button class="btn" id="sim-step">單步</button><button class="btn" id="sim-stop">停止</button><button class="btn" id="sim-reset">重置</button><select id="sim-spd" style="width:auto;padding:3px"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>'+
@@ -235,9 +271,9 @@ function resetTiming(){
  actList().forEach(function(c){
   var name=names[c.id];
   channel(name,"#1768AE",function(){return SIM.pos[c.id]||0},true);
-  var count=(c.props.accessories||[]).reduce(function(n,a){return n+(isSensorAcc(a)?Number(a.qty||1):0)},0);
-  if(count)channel(name+" 伸端","#008267",function(){return +(SIM.pos[c.id]>.98)});
-  if(count>1)channel(name+" 縮端","#008267",function(){return +(SIM.pos[c.id]<.02)})
+  var count=switchAccessories(c).reduce(function(n,a){return n+(a.qty||1)},0);
+  if(count)channel(name+" "+actVerb(c,1)+"端","#008267",function(){return +(SIM.pos[c.id]>.98)});
+  if(count>1)channel(name+" "+actVerb(c,0)+"端","#008267",function(){return +(SIM.pos[c.id]<.02)})
  });
  state.comps.forEach(function(c){
   var type=c.type,tag=c.props.tag||"V"+c.no;
@@ -311,11 +347,11 @@ function buildPanel(){var vb=$("sim-valves"),h="";var vl=valveList();if(!vl.leng
  [].slice.call(ta.querySelectorAll("[data-actt]")).forEach(function(inp){inp.addEventListener("change",function(){var c=findComp(inp.getAttribute("data-actt"));if(!c)return;var v=inp.valueAsNumber;if(v>0){c.props.simT=v;autosave()}else{inp.value=actT(c);uiAlert("行程時間必須大於 0")}})});
  var sq=$("sim-seq");if(!sq.value){var m=state.meta&&state.meta.simSeq;if(!m&&al.length){var L1=al.map(function(c){return lb[c.id]});m=L1.map(function(x){return x+"+"}).concat(L1.slice().reverse().map(function(x){return x+"-"})).join(" ")}sq.value=m||""}
  panelUpdate()}
-function stateTxt(c){var s=vstate(c);if(V3[c.type])return s==="a"?"14 側":(s==="b"?"12 側":"中位");if(MAN[c.type])return s==="a"?"作動":"復歸";return s==="a"?"14 側":"12 側（復歸）"}
+function stateTxt(c){var s=vstate(c);if(s==="m")return "中位";if(MAN[c.type])return s==="a"?"作動":"復歸";return s==="a"?"14 側":ELEC[c.type]==="s"?"彈簧復歸":"12 側"}
 function panelUpdate(){if(!SIM.on)return;valveList().forEach(function(c){var e=pnl.querySelector('[data-svs="'+c.id+'"]');if(e)e.textContent=stateTxt(c);[].slice.call(pnl.querySelectorAll('[data-op="'+c.id+'"][data-cl]')).forEach(function(b){b.classList.toggle("on",!!SIM.coil[c.id+":"+b.getAttribute("data-cl")])})});
  actList().forEach(function(c){var e=pnl.querySelector('[data-bar="'+c.id+'"]');if(e)e.style.width=Math.round((SIM.pos[c.id]||0)*100)+"%"});
  var q=SIM.seq,st=$("sim-stat");st.textContent=q?("步驟 "+(q.i+1)+"/"+q.steps.length+(q.mode==="loop"?"｜第 "+q.cycle+" 循環":"")+"｜t="+q.cycT.toFixed(2)+"s"+(q.last!=null?"｜上次週期 "+q.last.toFixed(2)+"s":"")):"手動模式";
- var lb=labels(),wr=[];actList().forEach(function(c){if(SIM.stall[c.id])wr.push(""+lb[c.id]+"（"+typeNm(c)+"）："+(SIM.stall[c.id]==="B"?"B":"A")+" 口被封閉、無法排氣，致動器卡住不動")});$("sim-warn").innerHTML=wr.join("<br>");
+ var lb=labels(),wr=[];actList().forEach(function(c){if(SIM.stall[c.id])wr.push(""+lb[c.id]+"（"+typeNm(c)+"）："+(SIM.stall[c.id]==="B"?"B":"A")+" 口未找到排氣通路，可能有殘壓或動作受阻")});$("sim-warn").innerHTML=wr.map(escH).join("<br>");
  drawDia()}
 function drawDia(){var box=$("sim-dia");var q=SIM.seq,al=actList(),lb=labels();if(!q||!al.length){box.innerHTML='<div style="color:#999">執行動作順序後，這裡會自動畫出位移步驟圖。</div>';return}
  var rec=(q.rec.snaps.length>1||!q.prevRec)?q.rec:q.prevRec;var n=q.steps.length,sw=Math.max(44,Math.min(80,300/n)),ml=40,rh=44,W=ml+n*sw+16,H=26+al.length*rh+22;
@@ -330,8 +366,8 @@ function drawDia(){var box=$("sim-dia");var q=SIM.seq,al=actList(),lb=labels();i
  s+='</svg>';var tot=rec.durs.reduce(function(a,b){return a+b},0);box.innerHTML=s+'<div style="color:#455A64;font-size:11.5px">本循環累計 '+tot.toFixed(2)+' s'+(q.last!=null?'｜上次完整週期 <b>'+q.last.toFixed(2)+' s</b>':'')+'</div>'}
 /* ---------- 模擬開關 ---------- */
 var LOCKB=["b-wire","b-group","b-rot","b-mir","b-del","b-undo","b-redo","b-paste","b-open-json"];
-function startSim(){if(SIM.on)return;if(window.__simGuard180&&window.__simGuard180())return;SIM.on=true;sel=null;selMulti=null;wiring=null;try{uiMode=""}catch(e){}SIM.coil={};SIM.man={};SIM.vs={};SIM.seq=null;SIM.pulse=[];Object.keys(SIM.pos).forEach(function(k){delete SIM.pos[k]});actList().forEach(function(c){SIM.pos[c.id]=0});
- resetTiming();
+function startSim(){if(SIM.on)return;if(window.__simGuard180&&window.__simGuard180())return;SIM.on=true;sel=null;selMulti=null;wiring=null;try{uiMode=""}catch(e){}
+ initSim();
  LOCKB.forEach(function(id){var b=$(id);if(b)b.disabled=true});var pal=$("palette");if(pal)pal.style.pointerEvents="none",pal.style.opacity=".45";
  var b=$("b-sim");if(b){(b.querySelector(".lb138")||b).textContent="結束模擬";b.classList.add("on")}pnl.style.display="block";$("sim-seq").value="";buildPanel();msg("模擬中：點圖上的閥或上方按鈕操作，或在「動作順序」輸入後按「執行一次」");render();tick(0);lastTs=0;simFrame=requestAnimationFrame(loop)}
 function stopSim(){if(!SIM.on)return;cancelAnimationFrame(simFrame);SIM.on=false;SIM.seq=null;Object.keys(SIM.pos).forEach(function(k){delete SIM.pos[k]});SIM.coil={};SIM.man={};SIM.vs={};

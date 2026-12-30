@@ -315,7 +315,8 @@
     if (b === "check") return id === "1" ? "1 入口" : "2 出口"; if (b === "pcheck") return { "1": "1 電磁閥側", "2": "2 氣缸側", X: "X 先導氣" }[id];
     if (b === "qexh") return { "1": "1 電磁閥側", "2": "2 氣缸側", "3": "3 快排出口" }[id]; if (b === "shuttle" || b === "twop") return { "1a": "1 輸入", "1b": "3 輸入", "2": "2 輸出" }[id];
     if (b === "vac_gen") return { "1": "1 供氣", "3": "3 排氣", V: "V 真空" }[id]; if (/^vac|^pad/.test(b) && id === "V") return "V 真空";
-    if (id === "X" && /^cyl_/.test(t)) return "X 解鎖氣"; if (window.__sim.ACTS[b] && id === "A") return S.ACTS[b] === 3 ? "A 進氣（縮回）" : "A 進氣（伸出）"; if (S.ACTS[b] && id === "B") return "B 進氣（縮回）";
+    if (id === "X" && /^cyl_/.test(t)) return "X 解鎖氣";
+    if (S.ACTS[b] && /^[AB]$/.test(id))return id+" 進氣（"+actVerb(c,id==="A"&&S.ACTS[b]!==3)+"）";
     if (M.PASS[b] && id === "1") return "1 入口"; if (M.PASS[b] && id === "2") return "2 出口";
     return null;
   }

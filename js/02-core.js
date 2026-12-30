@@ -21,7 +21,7 @@ function lsSet(k,v){
 }
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){delete __lsMem[k]}}
 /* 配件是不是感測器（線、固定件、支架不算），I/O 表和時序圖共用 */
-function isSensorAcc(a){var n=String(a.nm||""),t=n+" "+(a.model||"");return /磁簧|感測|sensor|^D-/i.test(t)&&!/線|固定|支架|底座|接頭|插座|轉換器|槽蓋/.test(n)}
+function isSensorAcc(a){var n=String(a.nm||""),t=n+" "+(a.model||"");return (/磁簧|感測|sensor|^D-/i.test(t)||/^D-/i.test(a.model||""))&&!/線|固定|支架|底座|接頭|插座|轉換器|槽蓋/.test(n)}
 var typeDefaults={};try{var _tdRaw=lsGet("gpdo_typedefaults");if(_tdRaw)typeDefaults=JSON.parse(_tdRaw)||{}}catch(e){}
 function saveTypeDefaults(){try{lsSet("gpdo_typedefaults",JSON.stringify(typeDefaults))}catch(e){}}
 var mqDiv=document.createElement("div");mqDiv.style.cssText="display:none;position:fixed;border:1px dashed #1D66AD;background:rgba(39,131,222,.08);z-index:60;pointer-events:none";document.body.appendChild(mqDiv);
@@ -309,7 +309,10 @@ function renderProps(){var box=document.getElementById("props");box.innerHTML=""
     delete next._d;c2.props.calc=next;render();autosave()
    })
   });
-  var accBox=document.getElementById("pp-accs");if(accBox){var redraw=function(){accBox.innerHTML="";c2.props.accessories.forEach(function(a,i){var row=document.createElement("div");row.className="acc-it";var qa=function(t){return String(t||"").replace(/"/g,"&quot;")};row.innerHTML='<input type="text" placeholder="名稱" value="'+qa(a.nm)+'" class="a-nm"><input type="text" placeholder="廠商／品牌" value="'+qa(a.brand)+'" class="a-br" list="dl-brand"><input type="text" placeholder="型號" value="'+qa(a.model)+'" class="a-md"><input type="number" value="'+(a.qty||1)+'" min="1" class="a-q" title="數量"><button class="btn a-x" title="刪除這個配件">×</button>';var ins=row.querySelectorAll("input");ins[0].addEventListener("input",function(e){a.nm=e.target.value;autosave()});ins[1].addEventListener("input",function(e){a.brand=e.target.value;autosave()});ins[2].addEventListener("input",function(e){a.model=e.target.value;autosave()});ins[3].addEventListener("input",function(e){a.qty=parseInt(e.target.value)||1;autosave()});row.querySelector("button").addEventListener("click",function(){c2.props.accessories.splice(i,1);redraw();autosave()});accBox.appendChild(row)})};redraw();document.getElementById("pp-accadd").addEventListener("click",function(){c2.props.accessories.push({nm:"",brand:"",model:"",qty:1});redraw()})}}
+  var accBox=document.getElementById("pp-accs");if(accBox){var redraw=function(){accBox.innerHTML="";c2.props.accessories.forEach(function(a,i){var row=document.createElement("div");row.className="acc-it";var qa=function(t){return String(t||"").replace(/"/g,"&quot;")};row.innerHTML='<input type="text" placeholder="名稱" value="'+qa(a.nm)+'" class="a-nm"><input type="text" placeholder="廠商／品牌" value="'+qa(a.brand)+'" class="a-br" list="dl-brand"><input type="text" placeholder="型號" value="'+qa(a.model)+'" class="a-md"><input type="number" value="'+(a.qty||1)+'" min="1" class="a-q" title="數量"><button class="btn a-x" title="刪除這個配件">×</button>';var ins=row.querySelectorAll("input");ins[0].addEventListener("input",function(e){a.nm=e.target.value;autosave()});ins[1].addEventListener("input",function(e){a.brand=e.target.value;autosave()});ins[2].addEventListener("input",function(e){a.model=e.target.value;autosave()});
+  ins[3].addEventListener("input",function(){if(validQty(this.valueAsNumber)){a.qty=this.valueAsNumber;autosave()}else this.reportValidity()});
+  ins[3].addEventListener("change",function(){if(!validQty(this.valueAsNumber)){this.value=a.qty||1;uiAlert("配件數量須為正整數，已保留原值")}});
+  row.querySelector("button").addEventListener("click",function(){c2.props.accessories.splice(i,1);redraw();autosave()});accBox.appendChild(row)})};redraw();document.getElementById("pp-accadd").addEventListener("click",function(){c2.props.accessories.push({nm:"",brand:"",model:"",qty:1});redraw();autosave()})}}
  if(sel.t==="wire"){bind("pp-dia",function(e){var line=state.wires.find(function(x){return x.id===sel.id});if(!setDiameter([line],e.target.value)){e.target.value=line.dia||"";return}render();autosave()})}
  if(sel.t==="bus"){bind("pp-bl",function(e){state.buses.filter(function(x){return x.id===sel.id})[0].label=e.target.value;render();autosave()});bind("pp-blen",function(e){state.buses.filter(function(x){return x.id===sel.id})[0].len=Math.max(60,parseInt(e.target.value)||300);render();autosave()})}
  if(sel.t==="grp"){bind("pp-gl",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].label=e.target.value;render();autosave()});bind("pp-gw",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].w=Math.max(60,parseInt(e.target.value)||200);render();autosave()});bind("pp-gh",function(e){state.groups.filter(function(x){return x.id===sel.id})[0].h=Math.max(60,parseInt(e.target.value)||160);render();autosave()})}}
@@ -365,9 +368,12 @@ function aimPort(w,excl){
  });
  return best||np
 }
+function hasWire(a,b,skip){
+ return state.wires.some(function(w){return w!==skip&&((w.from===a&&w.to===b)||(w.from===b&&w.to===a))})
+}
 function canWire(a,b,skip){
  if(a.split(".")[0]===b.split(".")[0]){uiAlert("同一元件的接點不能互連");return false}
- if(state.wires.some(function(w){return w!==skip&&((w.from===a&&w.to===b)||(w.from===b&&w.to===a))})){uiAlert("這兩個接點已經連過了");return false}
+ if(hasWire(a,b,skip)||(state.docks||[]).some(function(d){return d.a===a&&d.b===b||d.a===b&&d.b===a})){uiAlert("這兩個接點已經連過了");return false}
  var warning=wireAdvice(a,b);if(warning)uiAlert(warning+"（可按 Ctrl+Z 復原）");
  return true
 }
@@ -481,7 +487,7 @@ function resolveWireTarget(wp,excl){var np=aimPort(wp,excl);if(np&&window.__islP
 function nearestPort(pt,excl,maxD){var best=null;state.comps.forEach(function(c){portsOf(c).forEach(function(p){var ref=c.id+"."+p.id;if(excl&&ref===excl)return;var pw=portWorld(c,p);var dx=pw.x-pt.x,dy=pw.y-pt.y,d=Math.sqrt(dx*dx+dy*dy);if(d<=(maxD||20)&&(!best||d<best.d))best={ref:ref,x:pw.x,y:pw.y,d:d}})});return best}
 function dockCluster(id){var seen={},st=[id];while(st.length){var cur=st.pop();if(seen[cur])continue;seen[cur]=1;(state.docks||[]).forEach(function(d){var a=d.a.split(".")[0],b=d.b.split(".")[0];if(a===cur&&!seen[b])st.push(b);if(b===cur&&!seen[a])st.push(a)})}return Object.keys(seen)}
 function findDock(c,tol){var best=null;state.comps.forEach(function(oc){if(oc.id===c.id)return;if(oc.type==="note")return;portsOf(c).forEach(function(p){var pw=portWorld(c,p);portsOf(oc).forEach(function(q){var qw=portWorld(oc,q);var dx=qw.x-pw.x,dy=qw.y-pw.y,d2=Math.sqrt(dx*dx+dy*dy);if(d2<=tol&&(!best||d2<best.d))best={d:d2,dx:dx,dy:dy,a:c.id+"."+p.id,b:oc.id+"."+q.id,x:qw.x,y:qw.y}})})});return best}
-function tryDock(c){var best=findDock(c,pxW(12,8,30));if(!best)return false;c.x+=best.dx;c.y+=best.dy;var ex=(state.docks||[]).some(function(d){return(d.a===best.a&&d.b===best.b)||(d.a===best.b&&d.b===best.a)});if(!ex){if(!state.docks)state.docks=[];state.docks.push({a:best.a,b:best.b})}return true}
+function tryDock(c){var best=findDock(c,pxW(12,8,30));if(!best||hasWire(best.a,best.b))return false;c.x+=best.dx;c.y+=best.dy;var ex=(state.docks||[]).some(function(d){return(d.a===best.a&&d.b===best.b)||(d.a===best.b&&d.b===best.a)});if(!ex){if(!state.docks)state.docks=[];state.docks.push({a:best.a,b:best.b})}return true}
 function findIslandSlot(c){var sz=sizeOf(c);var cx=c.x+sz.w/2,cb=c.y+sz.h;var best=null;state.comps.forEach(function(is){if(is.type!=="island")return;var n=is.props.stations||4;for(var i=0;i<n;i++){var sx=is.x+12+i*ISP(is)+ISP(is)/2,topY=is.y+6;if(Math.abs(cb-topY)<40&&Math.abs(cx-sx)<20){best={is:is,i:i,sx:sx,topY:topY}}}});return best}
 function trySnapToIsland(c){var sz=sizeOf(c),best=findIslandSlot(c);if(best){c.x=snap(best.sx-sz.w/2);c.y=best.topY-sz.h;c.props.station=best.i+1;c.rot=0;c.mir=0}else if(c.props.station)c.props.station=""}
 document.addEventListener("keydown",function(ev){if(ev.target.tagName==="INPUT"||ev.target.tagName==="TEXTAREA"||ev.target.tagName==="SELECT")return;if(ev.key&&ev.key.slice(0,5)==="Arrow"){var ids0=(selMulti&&selMulti.comps&&selMulti.comps.length)?selMulti.comps.slice():(sel&&sel.t==="comp"?[sel.id]:[]);if(ids0.length){var st0=ev.shiftKey?20:2;var dx0=(ev.key==="ArrowRight"?1:ev.key==="ArrowLeft"?-1:0)*st0,dy0=(ev.key==="ArrowDown"?1:ev.key==="ArrowUp"?-1:0)*st0;ids0.forEach(function(id0){var c0=findComp(id0);if(c0){c0.x+=dx0;c0.y+=dy0}});render();nudgeSave();ev.preventDefault();return}}if((ev.ctrlKey||ev.metaKey)&&(ev.key==="d"||ev.key==="D")){if((selMulti&&selMulti.comps&&selMulti.comps.length)||(sel&&sel.t==="comp")){copySel();pasteClip()}ev.preventDefault();return}if(ev.key==="Delete"){delSel();ev.preventDefault()}/* v1.5.0：只有 Delete 會刪除，Backspace 不刪（避免在輸入框外誤刪） */
@@ -585,11 +591,13 @@ function setDiameter(lines,dia){
  lines.forEach(function(w){w.dia=dia});return true
 }
 function pipeDimensions(w){
- var m=/(\d+(?:\.\d+)?)\s*(?:[xX×*]\s*(\d+(?:\.\d+)?))?/.exec(w.dia||"");
- return {od:m?+m[1]:6,id:w.innerMm!=null?w.innerMm:m&&m[2]?+m[2]:null}
+ var label=String(w.dia==null?"":w.dia).trim();
+ var m=/^(?:真空\s*)?[φΦØø⌀]?\s*(\d+(?:\.\d+)?)\s*(?:[xX×*]\s*(\d+(?:\.\d+)?))?\s*(?:mm)?$/i.exec(label);
+ return {od:m?+m[1]:6,id:w.innerMm!=null?w.innerMm:m&&m[2]?+m[2]:null,invalid:!!label&&!m&&!w.hose||!!(m&&m[2]&&!(+m[2]>0&&+m[2]<+m[1]))}
 }
 function pipeError(w){
  var d=pipeDimensions(w);
+ if(d.invalid)return "管徑格式錯誤，請輸入 φ6 或 φ9×6.5（外徑×內徑）";
  if(w.lengthM!=null&&(!Number.isFinite(w.lengthM)||w.lengthM<=0))return "實際管長須大於 0";
  if(!Number.isFinite(d.od)||d.od<=0||d.id!=null&&(!Number.isFinite(d.id)||d.id<=0||d.id>=d.od))return "管徑須大於 0，內徑須小於外徑";
  return ""
@@ -628,7 +636,7 @@ function showWireMenu(wid,cx,cy){var w=state.wires.filter(function(x){return x.i
  ctxDiv.querySelector("#cx-col").addEventListener("input",function(e){w.color=e.target.value;render();autosave()});
  q("cx-dia").onchange=function(){setPipe("dia",this.value)};
  q("cx-dia2").onchange=function(){var v=this.value.trim();if(/^[0-9.]/.test(v))v="φ"+v;setPipe("dia",v)};
- q("cx-hose").onchange=function(){if(this.value){w.hose=true;if(!w.color)w.color="#C77800"}else delete w.hose;syncPipe();render();autosave()};
+ q("cx-hose").onchange=function(){if(this.value){w.hose=true;if(!w.color)w.color="#C77800"}else{delete w.hose;if(w.dia==="膠管")w.dia=""}syncPipe();render();autosave()};
  ctxDiv.querySelector("#cx-txt").addEventListener("change",function(e){var v=e.target.value.trim();if(v)w.label=v;else delete w.label;render();autosave()});
  if(!ctxDiv._kd){ctxDiv._kd=1;ctxDiv.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.tagName==="INPUT"){e.preventDefault();e.target.dispatchEvent(new Event("change"))}})}}
 cv.addEventListener("contextmenu",function(ev){if(selMulti&&(selMulti.comps.length||selMulti.wires.length)){ev.preventDefault();showMultiMenu(ev.clientX,ev.clientY);return}
@@ -717,8 +725,10 @@ function syncMetaFromUI(){state.meta.name=q("m-name").value;state.meta.ver=q("m-
 function syncUIFromMeta(){q("m-name").value=state.meta.name||"";q("m-ver").value=state.meta.ver||"";q("m-date").value=state.meta.date||"";q("air-p").value=workingBar()}
 function workingBar(){return state.meta.airBar==null?5:state.meta.airBar}
 function validBar(p){return Number.isFinite(p)&&p>0&&p<=10}
+function validQty(n){return Number.isSafeInteger(n)&&n>0}
 function isRegulator(c){return /^(frl|frl_e|fr2|regulator|regline|itv|energy)$/.test(window.__sim.bt(c.type))}
 function calcError(k){
+ if([k.twin,k.thru].some(function(x){return x!=null&&![0,1,true,false].includes(x)}))return "雙軸或雙出桿設定錯誤";
  if(!Number.isFinite(k.bore)||k.bore<=0)return "缸徑必須大於 0";
  if(!Number.isFinite(k.rod)||k.rod<0||k.rod>=k.bore)return "桿徑須 ≥ 0 且小於缸徑";
  if(!Number.isFinite(k.stroke)||k.stroke<=0)return "行程必須大於 0";
@@ -727,6 +737,10 @@ function calcError(k){
 }
 function engineeringError(c){
  var p=c.props,kg=p.load&&p.load.kg;
+ if(["calc","load","io","ioMemo"].some(function(k){return p[k]!=null&&(typeof p[k]!=="object"||Array.isArray(p[k]))}))return "工程欄位格式不正確";
+ if(p.load&&p.load.mt!=null&&!["h","vu","vd"].includes(p.load.mt))return "安裝方向不正確";
+ if(p.open180!=null&&(!Number.isFinite(p.open180)||p.open180<0||p.open180>100))return "調速閥開度須為 0～100%";
+ if(!Array.isArray(p.accessories)||p.accessories.some(function(a){return !a||typeof a!=="object"||Array.isArray(a)||a.qty!=null&&!validQty(a.qty)}))return "配件格式或數量不正確";
  if(kg!=null&&(!Number.isFinite(kg)||kg<0))return "負載須 ≥ 0";
  if(p.simT!=null&&(!Number.isFinite(p.simT)||p.simT<=0))return "行程時間必須大於 0";
  if(p.pset180!=null&&!validBar(p.pset180))return "出口壓力超出範圍";
@@ -778,8 +792,17 @@ function refreshSaves(){
  })
 }
 q("b-save-local").addEventListener("click",function(){syncMetaFromUI();var nm=state.meta.name||"未命名";var mm=lsMap();mm[nm]={ts:Date.now(),data:serialize()};try{lsSet("gpdo_saves",JSON.stringify(mm));gpdoDirty=false;refreshSaves();uiAlert("已儲存："+nm)}catch(e){openModal("瀏覽器儲存失敗，請複製內容或另存 .json",serialize(),"")}});
-function deliverFile(name,content,mime){try{var blob=new Blob([content],{type:mime});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();var inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}if(inFrame)setTimeout(function(){openModal("若下載未開始，可複製以下內容自行存成「"+name+"」",content,"")},600);else if(window.__toast)window.__toast("已下載："+name)}catch(e){openModal("請複製以下內容自行存成「"+name+"」",content,"")}}
-q("b-save-json").addEventListener("click",function(){gpdoDirty=false;syncMetaFromUI();var d=(state.meta.date||new Date().toISOString().slice(0,10)).replace(/-/g,"");deliverFile((state.meta.name||"迴路")+"_"+(state.meta.ver||"01")+"_"+d+".json",serialize(),"application/json")});
+function deliverFile(name,content,mime){
+ var a=document.createElement("a");
+ try{
+  a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;document.body.appendChild(a);a.click();
+  if(window.self!==window.top)setTimeout(function(){openModal("若下載未開始，可複製以下內容自行存成「"+name+"」",content,"")},600);
+  else if(window.__toast)window.__toast("已送出下載要求，請確認檔案："+name);
+  return true
+ }catch(e){openModal("無法啟動下載，請複製以下內容自行存成「"+name+"」",content,"");return false}
+ finally{a.remove();if(a.href)setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+}
+q("b-save-json").addEventListener("click",function(){syncMetaFromUI();var d=(state.meta.date||new Date().toISOString().slice(0,10)).replace(/-/g,"");if(deliverFile((state.meta.name||"迴路")+"_"+(state.meta.ver||"01")+"_"+d+".json",serialize(),"application/json"))gpdoDirty=false});
 q("b-open-json").addEventListener("click",function(){q("fileopen").click()});
 function parseDrawing(text){
  var o=JSON.parse(text.replace(/^\uFEFF/,""));
@@ -794,8 +817,9 @@ function parseDrawing(text){
  var p=o.meta.airBar;
  if(p!=null&&!validBar(p))throw Error("工作壓力不在有效範圍內");
  var opt=o.meta.sel180||{};
+ if(o.meta.simSeq!=null&&typeof o.meta.simSeq!=="string")throw Error("動作順序必須是文字");
  ["lb","lm","qn"].forEach(function(k){if(opt[k]!=null&&(!Number.isFinite(opt[k])||opt[k]<=0))throw Error("管長或流量設定錯誤："+k)});
- var ids=new Set(),ports=new Set(),notes=new Set();
+ var ids=new Set(),ports=new Set(),notes=new Set(),wireIds=new Set(),pairs=new Set();
  o.comps.forEach(function(c){
   if(!c.id||typeof c.id!=="string"||ids.has(c.id))throw Error("元件代號缺漏或重複："+c.id);
   if(!Object.prototype.hasOwnProperty.call(SYM,c.type))throw Error("不支援的元件："+c.type);
@@ -807,8 +831,21 @@ function parseDrawing(text){
  function checkPort(ref){
   if(typeof ref!=="string"||!(ports.has(ref)||notes.has(ref.split(".")[0])&&/\.e:[lrtb]:\d+$/.test(ref)))throw Error("找不到接點："+ref)
  }
- o.wires.forEach(function(w){checkPort(w.from);checkPort(w.to);var problem=pipeError(w);if(problem)throw Error(w.id+"："+problem)});
- o.docks.forEach(function(d){checkPort(d.a);checkPort(d.b)});
+ function connection(a,b){
+  checkPort(a);checkPort(b);
+  if(a.split(".")[0]===b.split(".")[0])throw Error("同一元件不可自接："+a+"、"+b);
+  var key=JSON.stringify([a,b].sort());
+  if(pairs.has(key))throw Error("重複連接："+a+"、"+b);
+  pairs.add(key)
+ }
+ o.wires.forEach(function(w){
+  if(!w||typeof w.id!=="string"||!w.id.trim()||wireIds.has(w.id))throw Error("管線代號缺漏或重複："+(w&&w.id));
+  wireIds.add(w.id);connection(w.from,w.to);
+  if(w.route!=null&&(!Array.isArray(w.route)||w.route.some(function(p){return !p||!Number.isFinite(p.x)||!Number.isFinite(p.y)})))throw Error(w.id+"：管線折點座標不正確");
+  if(w.dia==="膠管")w.hose=true;
+  var problem=pipeError(w);if(problem)throw Error(w.id+"："+problem)
+ });
+ o.docks.forEach(function(d){if(!d)throw Error("對接資料不完整");connection(d.a,d.b)});
  return o
 }
 function openDrawing(text,done){
@@ -825,11 +862,16 @@ function openDrawing(text,done){
 }
 q("fileopen").addEventListener("change",function(ev){var f=ev.target.files[0];if(!f)return;f.text().then(function(text){openDrawing(text)},function(e){uiAlert("讀檔失敗："+e.message)});ev.target.value=""});
 q("b-paste").addEventListener("click",function(){openModal("貼上 .json 專案內容後按「匯入」","","import")});
-q("b-share").addEventListener("click",function(){syncMetaFromUI();var b64=btoa(unescape(encodeURIComponent(serialize())));var url=location.href.split("#")[0]+"#d="+b64;openModal("分享連結（開啟即載入此迴路）",url,"")});
+q("b-share").addEventListener("click",function(){syncMetaFromUI();var b64=btoa(unescape(encodeURIComponent(serialize())));var url=location.href.split("#")[0]+"#d="+b64;openModal(location.protocol==="file:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?"本機連結（需相同路徑或服務，跨電腦請另存 .json）":"圖面連結（需有網站存取權）",url,"");q("mo-note").textContent="連結內含圖面資料，不含筆記附件；請勿公開。"});
 /* modal */
 function openModal(title,text,mode){q("mo-title").textContent=title;q("mo-text").value=text;q("mo-import").style.display=mode==="import"?"":"none";q("mo-note").textContent=mode==="import"?"支援 .json 專案內容。":"";q("modal").classList.add("on")}
 q("mo-close").addEventListener("click",function(){q("modal").classList.remove("on")});
-q("mo-copy").addEventListener("click",function(){q("mo-text").select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(q("mo-text").value).catch(function(){})});
+q("mo-copy").addEventListener("click",async function(){
+ var text=q("mo-text"),ok=false;text.select();
+ try{ok=document.execCommand("copy")}catch(e){console.warn(e)}
+ if(!ok&&navigator.clipboard)try{await navigator.clipboard.writeText(text.value);ok=true}catch(e){console.warn(e)}
+ q("mo-note").textContent=ok?"已複製":"無法自動複製，請在文字框按 Ctrl+C"
+});
 q("mo-import").addEventListener("click",function(){openDrawing(q("mo-text").value,function(){q("modal").classList.remove("on")})});
 /* ================= BOM ================= */
 function bomRows(withEx){var rows=[];state.comps.forEach(function(c){var ex=!!(c.props&&c.props.bomEx)&&!!(SYM[c.type]&&SYM[c.type].no);if(!c.no&&!(withEx&&ex))return;var d=SYM[c.type];rows.push({ex:ex,no:ex?"":String(c.no),id:c.id,nm:d.nm+(c.type==="island"?"（"+(c.props.stations||4)+" 站）":""),brand:c.props.brand||"",model:c.props.model||"",qty:1,tag:c.props.tag||"",station:c.props.station?("S"+c.props.station):"",acc:false});(c.props.accessories||[]).forEach(function(a,i){rows.push({ex:ex,no:ex?"":c.no+"."+(i+1),id:c.id,ai:i,nm:a.nm||"配件",brand:a.brand||"",model:a.model||"",qty:a.qty||1,tag:"",station:"",acc:true})})});return rows}
@@ -877,9 +919,24 @@ w.querySelectorAll("input").forEach(function(inp){
 });
 calcAir()}
 function poweredAreas(c){
- var k=c.props.calc,kind=window.__sim.ACTS[c.type],n=k.twin?2:1;
+ var k=c.props.calc,kind=window.__sim.ACTS[c.type],n=k.twin||c.type==="cyl_tandem"?2:1;
  var full=n*Math.PI/4*k.bore*k.bore,ring=c.type==="rodless"?full:Math.max(0,full-n*Math.PI/4*Math.pow(k.rod||0,2));
- return {push:kind===3?0:(k.thru||c.type==="cyl_dblrod"?ring:full),pull:kind===1?0:ring}
+ return {push:kind===3?0:(k.thru||window.__sim.bt(c.type)==="cyl_dblrod"?ring:full),pull:kind===1?0:ring}
+}
+function cylinderEstimate(c){
+ return /^(cyl_|rodless$)/.test(c.type)&&!/^cyl_(hyd2?|clamp|brk|lock|tandem|sc2?)$/.test(c.type)
+}
+function directionValve(c){
+ return !!c&&__sim.valveConn(c.type,"*").some(function(p){return p.includes("3")||p.includes("5")})
+}
+function switchAccessories(c){
+ return (c.props.accessories||[]).filter(isSensorAcc)
+}
+function actVerb(c,t){
+ if(/^gripper/.test(c.type))return t?"夾持":"放開";
+ if(/^rotary/.test(c.type))return t?"旋轉":"回轉";
+ if(/^pad/.test(c.type))return t?"吸真空":"破真空";
+ return t?"伸出":"縮回"
 }
 function theoreticalForce(c,bar){
  var a=poweredAreas(c),p=designPressure(c,bar);
@@ -887,10 +944,10 @@ function theoreticalForce(c,bar){
 }
 function designPressure(c,bar){
  var p={push:bar,pull:bar};
- if(!state.comps.some(function(x){return x.props.pset180!=null&&isRegulator(x)})||findComp(c.id)!==c)return p;
+ if(findComp(c.id)!==c)return p;
  var at=window.pressurePaths(bar);
  var a=at(c.id+".A"),b=at(c.id+".B");
- p.push=a||bar;p.pull=window.__sim.ACTS[c.type]===3?p.push:b||bar;
+ p.push=a||0;p.pull=window.__sim.ACTS[c.type]===3?p.push:b||0;
  p.missing=!a||window.__sim.ACTS[c.type]===2&&!b;
  return p
 }
@@ -898,13 +955,14 @@ function loadForce(c,f){
  var mt=(c.props.load||{}).mt||"h";
  return mt==="vd"||mt==="h"&&window.__sim.ACTS[c.type]===3?f.pull:f.push
 }
-function calcAir(){var P=workingBar(),tot=0;
+function calcAir(){var P=workingBar(),tot=0,skip=0;
 var trs=document.querySelectorAll("#airwrap tr[data-air]");for(var i=0;i<trs.length;i++){var tr=trs[i];var c=findComp(tr.getAttribute("data-air"));if(!c)continue;var cc=c.props.calc,a=poweredAreas(c);
 var p=designPressure(c,P),perCycle=(a.push*(p.push+1.013)+a.pull*(p.pull+1.013))*cc.stroke/1.013;
+if(p.missing||!cylinderEstimate(c)){tr.querySelector(".qv").textContent=p.missing?"供氣未確認":"依型錄";skip++;continue}
 var qn=perCycle*(cc.cpm||0)/1e6;tot+=qn;tr.querySelector(".qv").textContent=qn.toFixed(1)}
 /* v1.8.0：管徑、FRL 用動作當下的瞬間流量選，不用每分鐘平均（平均值會把大缸、低頻的管選得太小） */
 var M=window.__sel180?window.__sel180.mainText(P,tot):null;
-q("airsum").innerHTML='<span class="metric"><div class="v">'+tot.toFixed(1)+'</div><div class="k">平均耗氣量 Nl/min（算空壓機用）</div></span>'+(M?'<span class="metric"><div class="v">'+M.peak.toFixed(0)+'</div><div class="k">瞬間最大流量 Nl/min（選管徑用）</div></span><span class="metric"><div class="v" style="font-size:15px">'+M.txt+'</div><div class="k">建議：'+M.how+'</div></span>':"")}
+q("airsum").innerHTML='<span class="metric"><div class="v">'+(skip===trs.length?"—":tot.toFixed(1))+'</div><div class="k">氣缸平均耗氣小計 Nl/min</div></span>'+(M?'<span class="metric"><div class="v">'+(skip===trs.length?"—":M.peak.toFixed(0))+'</div><div class="k">行程平均流量最大估值 Nl/min</div></span><span class="metric"><div class="v" style="font-size:15px">'+M.txt+'</div><div class="k">'+escH(M.how)+'</div></span>':"")+'<div class="note">僅計可供氣的一般氣缸，按 1.013 bar 絕壓等溫換算；不含配管充填、洩漏、吹氣、真空及特殊致動器。不是實測尖峰或整機用氣量。</div>'}
 q("air-p").addEventListener("input",function(){if(this.valueAsNumber>0&&this.valueAsNumber<=10)setWorkingBar(this)});
 q("air-p").addEventListener("change",function(){setWorkingBar(this)});
 /* ================= tabs ================= */

@@ -45,12 +45,12 @@
   var CH = { cyl: /^cyl_|^gripper|^rodless$|^rotary$|^bellows$/ };
   function has(c, id) { return portsOf(c).some(function (p) { return p.id === id; }); }
   function netAt(st) {
-    var S = window.__sim, K = S.S, keep = { force: K.force, pilot: K.pilot, cut: K.cut, virt: K.virt };
+    var S = window.__sim, K = S.S, keep = { force: K.force, pilot: K.pilot, cut: K.cut, virt: K.virt, vs:K.vs };
     try {
-      K.force = {}; K.pilot = {}; K.cut = false;
+      K.force = {}; K.pilot = {}; K.cut = false; K.vs=Object.assign({},K.vs);
       state.comps.forEach(function (c) { if (S.ELEC[c.type] || S.vstate(c) !== undefined) K.force[c.id] = st; });
       return S.compute();
-    } finally { K.force = keep.force; K.pilot = keep.pilot; K.cut = keep.cut; K.virt = keep.virt; }
+    } finally { Object.assign(K,keep); }
   }
   function dirValve(c) { return !!(window.__sim && window.__sim.valveConn(c.type, "*").length) && has(c, "1") && (has(c, "2") || has(c, "4")) && (has(c, "3") || has(c, "5")); }
   window.__drcX180 = function (nm) {
@@ -96,7 +96,9 @@
       var ld = c.props.load, kg = ld && parseFloat(ld.kg), cc = c.props.calc; if (!kg || !cc || !/^(cyl_|rodless$)/.test(c.type)) return;
       var v = /^v/.test(ld.mt || "h"), F = window.__sel180 ? window.__sel180.force(c, bar) : null; if (!F) return;
       var f = loadForce(c,F), r = f > 0 ? kg * 9.81 * (v ? 1 : 0.3) / f * 100 : null, lim = loadLimit(c);
-      if (!f) add(0,[c.id],nm(c)+"：此方向無氣壓出力，請核對安裝方向與彈簧規格");
+      if(!cylinderEstimate(c))add(1,[c.id],nm(c)+"：特殊致動器，請依型錄核對負載");
+      else if(designPressure(c,bar).missing)add(0,[c.id],nm(c)+"：供氣路徑不完整，無法判定負載率");
+      else if (!f) add(0,[c.id],nm(c)+"：此方向無氣壓出力，請核對安裝方向與彈簧規格");
       else if (r > 100) add(0, [c.id], nm(c) + "：負載 " + kg + " kg 超過出力（負載率 " + r.toFixed(0) + "%）");
       else if (r > lim) add(1, [c.id], nm(c) + "：負載率 " + r.toFixed(0) + "%，超過建議的 " + lim + "%，請加大缸徑");
       if (v) {
